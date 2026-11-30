@@ -2,7 +2,7 @@
    App shell: navigation rail, banners, modal registry and boot. */
 'use strict';
 
-const VIEWS = ['today', 'prospects', 'activity', 'clients', 'sequences', 'reports', 'users', 'settings'];
+const VIEWS = ['today', 'prospects', 'activity', 'clients', 'sequences', 'reports', 'content', 'users', 'settings'];
 
 const MODALS = {
   addProspect: p => html`<${AddProspectModal} clientId=${p.clientId} />`,
@@ -11,6 +11,8 @@ const MODALS = {
   confirm: p => html`<${ConfirmModal} ...${p} />`,
   date: p => html`<${DateModal} ...${p} />`,
   range: p => html`<${RangeModal} ...${p} />`,
+  post: p => html`<${PostModal} clientId=${p.clientId} id=${p.id} />`,
+  contentSetup: p => html`<${ContentSetupModal} clientId=${p.clientId} />`,
   password: () => html`<${PasswordModal} />`,
   user: p => html`<${UserModal} ...${p} />`,
   text: p => html`<${TextModal} ...${p} />`,
@@ -84,6 +86,7 @@ function Rail({ counts }) {
     ['clients', 'Clients', 'briefcase', Object.values(data.clients).filter(c => c.status !== 'archived').length],
     ['sequences', 'Sequences', 'route', null],
     ['reports', 'Reports', 'chart', null],
+    ['content', 'LinkedIn content', 'calendar', null],
     Store.user && can('users') ? ['users', 'Team & access', 'shield', null] : null,
     ['settings', 'Settings', 'sliders', null],
   ].filter(Boolean);
@@ -337,6 +340,7 @@ function App() {
   else if (UI.view === 'sequences') view = html`<${SequencesView} />`;
   else if (UI.view === 'activity') view = html`<${ActivityView} />`;
   else if (UI.view === 'reports') view = html`<${ReportsView} />`;
+  else if (UI.view === 'content') view = html`<${ContentView} />`;
   else if (UI.view === 'settings') view = html`<${SettingsView} />`;
   else if (UI.view === 'users') view = html`<${UsersView} />`;
   else view = html`<${TodayView} />`;

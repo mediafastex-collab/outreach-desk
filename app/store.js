@@ -219,8 +219,8 @@ function HttpBackend(opts) {
 
 /* A live view of one backend: clients, sequences, settings and every client's prospects. */
 function Dataset(backend, onChange) {
-  const ds = { backend, clients: {}, sequences: {}, prospects: {}, settingsDoc: null, got: {}, definitive: {}, pGot: {}, ver: 0 };
-  let subs = [], pSubs = {};
+  const ds = { backend, clients: {}, sequences: {}, prospects: {}, posts: {}, settingsDoc: null, got: {}, definitive: {}, pGot: {}, ver: 0 };
+  let subs = [], pSubs = {}, cSubs = {};
   const changed = () => { ds.ver++; onChange(ds); };
   const onErr = e => onChange(ds, e);
   const toMap = docs => { const m = {}; for (const [id, d] of docs) m[id] = Object.assign({}, d, { id }); return m; };
@@ -234,6 +234,20 @@ function Dataset(backend, onChange) {
         ds.pGot[cid] = true;
         changed();
       }, onErr);
+    }
+    for (const cid of Object.keys(ds.clients)) {
+      if (cSubs[cid]) continue;
+      cSubs[cid] = backend.listen('clients/' + cid + '/posts', docs => {
+        const m = {};
+        for (const [id, d] of docs) m[id] = Object.assign({}, d, { id, clientId: cid });
+        ds.posts[cid] = m;
+        changed();
+      }, onErr);
+    }
+    for (const cid of Object.keys(cSubs)) {
+      if (ds.clients[cid]) continue;
+      cSubs[cid]();
+      delete cSubs[cid]; delete ds.posts[cid];
     }
     for (const cid of Object.keys(pSubs)) {
       if (ds.clients[cid]) continue;
@@ -258,7 +272,7 @@ function Dataset(backend, onChange) {
       changed();
     }, onErr));
   };
-  ds.stop = () => { subs.forEach(u => u()); subs = []; Object.values(pSubs).forEach(u => u()); pSubs = {}; if (backend.stop) backend.stop(); };
+  ds.stop = () => { subs.forEach(u => u()); subs = []; Object.values(pSubs).forEach(u => u()); pSubs = {}; Object.values(cSubs).forEach(u => u()); cSubs = {}; if (backend.stop) backend.stop(); };
   ds.ready = () => !!(ds.got.clients && ds.got.sequences && ds.got.meta);
   ds.allLoaded = () => ds.ready() && Object.keys(ds.clients).every(cid => ds.pGot[cid]);
   return ds;
@@ -304,7 +318,7 @@ function pref(k, v) {
   return v;
 }
 
-const EMPTY_DATA = { clients: {}, seqs: {}, prospects: [], settings: DEFAULT_SETTINGS, ready: false, allLoaded: false, ver: -1, kind: 'boot' };
+const EMPTY_DATA = { clients: {}, seqs: {}, prospects: [], posts: [], settings: DEFAULT_SETTINGS, ready: false, allLoaded: false, ver: -1, kind: 'boot' };
 /* Everything in the workspace, regardless of the client switcher. Use for backups, imports and team changes. */
 function rawData() {
   const ds = Store.active();
@@ -312,10 +326,12 @@ function rawData() {
   if (ds._cacheVer === ds.ver && ds._cache) return ds._cache;
   const prospects = [];
   for (const cid in ds.prospects) for (const pid in ds.prospects[cid]) prospects.push(ds.prospects[cid][pid]);
+  const posts = [];
+  for (const cid in ds.posts) for (const pid in ds.posts[cid]) posts.push(ds.posts[cid][pid]);
   const settings = Object.assign({}, DEFAULT_SETTINGS, ds.settingsDoc || {});
   if (!Array.isArray(settings.team)) settings.team = [];
   if (!Array.isArray(settings.workDays)) settings.workDays = DEFAULT_SETTINGS.workDays;
-  ds._cache = { clients: ds.clients, seqs: ds.sequences, prospects, settings, ready: ds.ready(), allLoaded: ds.allLoaded(), ver: ds.ver, kind: ds.backend.kind };
+  ds._cache = { clients: ds.clients, seqs: ds.sequences, prospects, posts, settings, ready: ds.ready(), allLoaded: ds.allLoaded(), ver: ds.ver, kind: ds.backend.kind };
   ds._cacheVer = ds.ver;
   return ds._cache;
 }
@@ -335,7 +351,7 @@ function currentData() {
   (client.lists || []).forEach(l => { if (l.sequenceId) used.add(l.sequenceId); });
   const seqs = {};
   for (const k in raw.seqs) { const q = raw.seqs[k]; if (!q.clientId || q.clientId === id || used.has(k)) seqs[k] = q; }
-  const data = Object.assign({}, raw, { clients: { [id]: client }, seqs, prospects, scope: id });
+  const data = Object.assign({}, raw, { clients: { [id]: client }, seqs, prospects, posts: raw.posts.filter(x => x.clientId === id), scope: id });
   ds._scopeCache = { raw, id, data };
   return data;
 }
@@ -544,6 +560,7 @@ async function bootStore() {
 
 /* ---------- writes ---------- */
 function stripDoc(doc) { const d = JSON.parse(JSON.stringify(doc)); delete d.id; return d; }
+function postPath(x) { return 'clients/' + x.clientId + '/posts/' + x.id; }
 function prospectPath(p) { return 'clients/' + p.clientId + '/prospects/' + p.id; }
 function handleWriteError(e) {
   const c = errCode(e);
@@ -578,6 +595,8 @@ const W = {
   },
   saveProspect(p) { return W.put(prospectPath(p), p); },
   deleteProspect(p) { return W.del(prospectPath(p)); },
+  savePost(x) { return W.put(postPath(x), x); },
+  deletePost(x) { return W.del(postPath(x)); },
   saveClient(c) { return W.put('clients/' + c.id, c); },
   saveSequence(s) { return W.put('sequences/' + s.id, s); },
   deleteSequence(s) { return W.del('sequences/' + s.id); },

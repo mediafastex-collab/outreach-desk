@@ -25,7 +25,7 @@
    Bindings (Cloudflare): DB = D1 database; WORKSPACE_KEY = one-time setup code for the first admin;
    ADMIN_WHATSAPP (optional) = number shown on the login screen for forgotten passwords. */
 
-const PATH_RE = /^(meta|clients|sequences)\/[A-Za-z0-9_\-.~:@+]{1,200}$|^clients\/[A-Za-z0-9_\-.~:@+]{1,200}\/prospects\/[A-Za-z0-9_\-.~:@+]{1,200}$/;
+const PATH_RE = /^(meta|clients|sequences)\/[A-Za-z0-9_\-.~:@+]{1,200}$|^clients\/[A-Za-z0-9_\-.~:@+]{1,200}\/(prospects|posts)\/[A-Za-z0-9_\-.~:@+]{1,200}$/;
 const MAX_DOC = 262144;
 const PAGE = 2000;
 const SESSION_DAYS = 30;
@@ -140,6 +140,7 @@ function canRead(u, path, data) {
 function canWrite(u, path, op, oldData, newData) {
   const rank = RANK[u.role] || 0;
   if (path === 'meta/settings') return u.role === 'admin';
+  if (/^clients\/[^/]+\/posts\//.test(path)) return hasClient(u, clientOfPath(path)) && rank >= RANK.member;
   if (/^clients\/[^/]+\/prospects\//.test(path)) return hasClient(u, clientOfPath(path)) && (op === 'put' ? rank >= RANK.member : rank >= RANK.manager);
   if (/^clients\/[^/]+$/.test(path)) return rank >= RANK.manager && (oldData ? hasClient(u, clientOfPath(path)) : allClients(u));
   if (path.startsWith('sequences/')) {

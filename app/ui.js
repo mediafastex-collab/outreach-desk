@@ -233,7 +233,8 @@ function modalAllowed(type, p) {
     case 'client': return p.id ? can('clients', p.id) : can('newClient');
     case 'newSeq': return can('sequences', p.clientId || null);
     case 'people': case 'importFile': case 'user': return can('settings');
-    case 'lists': return can('clients', p.clientId);
+    case 'lists': case 'contentSetup': return can('clients', p.clientId);
+    case 'post': return can('write', p.clientId);
     case 'bulk': case 'addProspect': return can('write', p.clientId || null);
     case 'changeSeq': case 'setList': return can('write');
     default: return true;
