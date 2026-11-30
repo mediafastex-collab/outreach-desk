@@ -23,6 +23,18 @@ function contentOf(client) {
 function pillarOf(client, id) { return contentOf(client).pillars.find(p => p.id === id); }
 function typeName(client, id) { const t = contentOf(client).types.find(x => x.id === id); return t ? t.name : (id ? 'Removed type' : '–'); }
 const num = v => Math.max(0, Number(v) || 0);
+const MEDIA_KINDS = [['image', 'Image'], ['pdf', 'PDF / carousel'], ['video', 'Video'], ['other', 'Other file']];
+function firstLine(t) { return String(t || '').split('\n').map(x => x.trim()).find(Boolean) || ''; }
+function postTitle(x) { return firstLine(x.text) || x.hook || 'Untitled post'; }
+/* Google Drive file id from a share link, or null. */
+function driveId(url) {
+  const u = String(url || '');
+  if (!/drive\.google\.com|docs\.google\.com/.test(u)) return null;
+  const m = /\/d\/([A-Za-z0-9_-]{10,})/.exec(u) || /[?&]id=([A-Za-z0-9_-]{10,})/.exec(u);
+  return m ? m[1] : null;
+}
+function mediaThumb(url) { const id = driveId(url); return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1200' : null; }
+function defaultKind(client, typeId) { const n = typeName(client, typeId).toLowerCase(); return /video/.test(n) ? 'video' : /carousel|document|pdf/.test(n) ? 'pdf' : 'image'; }
 function engagementsOf(x) { const m = x.metrics || {}; return num(m.reactions) + num(m.comments) + num(m.reposts) + num(m.clicks) + num(m.saves); }
 function erOf(imp, eng) { return imp > 0 ? Math.round(eng / imp * 1000) / 10 : null; }
 function fmtK(n) { n = num(n); return n >= 10000 ? (Math.round(n / 100) / 10) + 'k' : fmtNum(n); }
@@ -71,7 +83,7 @@ function ContentView() {
   const all = useMemo(() => data.posts.filter(x => !cid || x.clientId === cid), [data, cid]);
   const posts = useMemo(() => all.filter(x => inPeriod(x.postedOn, range) &&
     (!f.pillarId || (x.pillarIds || []).indexOf(f.pillarId) !== -1) && (!f.type || x.type === f.type) &&
-    (!n || (String(x.hook || '') + ' ' + (x.notes || '') + ' ' + (x.url || '')).toLowerCase().indexOf(n) !== -1))
+    (!n || (String(x.text || x.hook || '') + ' ' + (x.notes || '') + ' ' + (x.url || '')).toLowerCase().indexOf(n) !== -1))
     .sort((a, b) => (b.postedOn + (b.postedAt || '')).localeCompare(a.postedOn + (a.postedAt || ''))), [all, f.period, f.from, f.to, f.pillarId, f.type, n, TODAY]);
   const { pillars, types } = contentOf(client);
   const canAdd = client && can('write', cid);
@@ -93,7 +105,7 @@ function ContentView() {
     ${client && !pillars.length && canSetup && html`<div class="note-box warn">No content pillars for ${client.name} yet. <button type="button" class="linkish" onClick=${() => UI.open('contentSetup', { clientId: cid })}>Add pillars</button> so each post can be tagged.</div>`}
     <div class="toolbar">
       <div class="seg" role="group" aria-label="View">
-        ${[['posts', 'Posts'], ['calendar', 'Calendar'], ['report', 'Report']].map(([k, l]) => html`<button type="button" key=${k} aria-pressed=${f.tab === k ? 'true' : 'false'} onClick=${() => setF({ tab: k })}>${l}</button>`)}
+        ${[['posts', 'Posts'], ['preview', 'Preview'], ['calendar', 'Calendar'], ['report', 'Report']].map(([k, l]) => html`<button type="button" key=${k} aria-pressed=${f.tab === k ? 'true' : 'false'} onClick=${() => setF({ tab: k })}>${l}</button>`)}
       </div>
       <${PeriodFilter} id="ct-period" value=${f} onChange=${v => setF(v)} title="When the posts went out" />
       ${!UI.scope && client && html`<${ClientSelect} id="ct-client" cls="select sm" data=${data} value=${f.clientId} all=${true} onChange=${v => setF({ clientId: v, pillarId: '', type: '' })} />`}
@@ -111,6 +123,7 @@ function ContentView() {
       ${kpi('Engagement rate', s.er == null ? '–' : s.er + '%', 'Engagements ÷ impressions')}
     </div>
     ${f.tab === 'report' ? html`<${ContentReport} posts=${posts} all=${all} range=${range} client=${client} data=${data} />`
+      : f.tab === 'preview' ? html`<${PostFeed} posts=${posts} data=${data} />`
       : f.tab === 'calendar' ? html`<${ContentCalendar} posts=${posts} range=${range} data=${data} />`
       : html`<${PillarBars} posts=${posts} client=${client} range=${range} />
         <${PostsTable} posts=${posts} data=${data} canEdit=${p => can('write', p.clientId)} />`}
@@ -148,7 +161,7 @@ function PostsTable({ posts, data, canEdit }) {
       const sender = c && (c.senders || []).find(s => s.id === x.senderId);
       return html`<tr key=${x.id} class="click-row" onClick=${() => canEdit(x) && UI.open('post', { clientId: x.clientId, id: x.id })}>
         <td class="nowrap">${fmtShort(x.postedOn)}<div class="muted" style="font-size:12px">${fmtTime(x.postedAt) || '–'}</div></td>
-        <td class="post-cell"><div class="hook">${x.hook || 'Untitled post'}</div>
+        <td class="post-cell"><div class="hook">${postTitle(x)}</div>
           <div class="muted" style="font-size:12px">${!UI.scope && c ? c.name + ' · ' : ''}${sender ? sender.name : ''}${x.url && html` <a href=${x.url} target="_blank" rel="noopener noreferrer" onClick=${e => e.stopPropagation()}>Open post <${Icon} n="external" s=${11} /></a>`}</div></td>
         <td>${typeName(c, x.type)}</td>
         <td>${(x.pillarIds || []).map(id => html`<${PillarPill} key=${id} pillar=${pillarOf(c, id)} />`)}</td>
@@ -186,7 +199,7 @@ function ContentCalendar({ posts, range, data }) {
       ${cells.map((iso, i) => html`<div key=${i} class=${'cal-cell' + (!iso ? ' empty' : '') + (iso === TODAY ? ' today' : '')}>
         ${iso && html`<span class="cal-d">${Number(iso.slice(8))}</span>`}
         ${iso && (byDay[iso] || []).map(x => { const c = data.clients[x.clientId]; const p = pillarOf(c, (x.pillarIds || [])[0]); const col = (p && p.color) || '#63636B';
-          return html`<button type="button" key=${x.id} class="cal-post" style=${'border-left-color:' + col} title=${x.hook || ''} onClick=${() => can('write', x.clientId) && UI.open('post', { clientId: x.clientId, id: x.id })}>${fmtTime(x.postedAt) ? fmtTime(x.postedAt) + ' · ' : ''}${typeName(c, x.type)}</button>`; })}
+          return html`<button type="button" key=${x.id} class="cal-post" style=${'border-left-color:' + col} title=${postTitle(x)} onClick=${() => can('write', x.clientId) && UI.open('post', { clientId: x.clientId, id: x.id })}>${fmtTime(x.postedAt) ? fmtTime(x.postedAt) + ' · ' : ''}${typeName(c, x.type)}</button>`; })}
       </div>`)}
     </div>
   </section>`;
@@ -247,7 +260,7 @@ function ContentReport({ posts, all, range, client, data }) {
     <section class="panel">
       <div class="panel-head"><h3>Top posts</h3><span class="muted" style="font-size:12.5px">Most engagements</span></div>
       ${top.length ? html`<div class="table-wrap"><table class="data"><tbody>${top.map((x, i) => { const c = data.clients[x.clientId];
-        return html`<tr key=${x.id}><td class="mono muted">${i + 1}</td><td><div class="hook">${x.url ? html`<a href=${x.url} target="_blank" rel="noopener noreferrer">${x.hook || 'Untitled post'}</a>` : x.hook || 'Untitled post'}</div><div class="muted" style="font-size:12px">${fmtShort(x.postedOn)} · ${typeName(c, x.type)}</div></td>
+        return html`<tr key=${x.id}><td class="mono muted">${i + 1}</td><td><div class="hook">${x.url ? html`<a href=${x.url} target="_blank" rel="noopener noreferrer">${postTitle(x)}</a>` : postTitle(x)}</div><div class="muted" style="font-size:12px">${fmtShort(x.postedOn)} · ${typeName(c, x.type)}</div></td>
           <td>${(x.pillarIds || []).map(id => html`<${PillarPill} key=${id} pillar=${pillarOf(c, id)} />`)}</td>
           <td class="n mono">${fmtNum(engagementsOf(x))} eng.</td><td class="n mono">${erOf(num(x.metrics.impressions), engagementsOf(x))}%</td></tr>`; })}</tbody></table></div>`
         : html`<p class="panel-pad muted">Add impressions and engagement numbers to posts to see the top ones.</p>`}
@@ -259,16 +272,16 @@ function contentReportText(title, s, prev, byPillar, byType, top, data) {
   const L = [title, '', 'Posts: ' + s.n + (prev ? ' (before: ' + prev.n + ')' : ''), 'Impressions: ' + fmtNum(s.imp), 'Engagements: ' + fmtNum(s.eng), 'Engagement rate: ' + (s.er == null ? '–' : s.er + '%')];
   if (byPillar.length) { L.push('', 'By pillar:'); byPillar.forEach(g => L.push('- ' + g.r.name + ': ' + g.n + (num(g.r.target) ? '/' + num(g.r.target) : '') + ' posts, ' + fmtNum(g.imp) + ' impressions, ' + (g.er == null ? '–' : g.er + '%'))); }
   if (byType.length) { L.push('', 'By post type:'); byType.forEach(g => L.push('- ' + g.r.name + ': ' + g.n + ' posts, ' + (g.er == null ? '–' : g.er + '%'))); }
-  if (top.length) { L.push('', 'Top posts:'); top.forEach((x, i) => L.push((i + 1) + '. ' + (x.hook || 'Untitled') + ' (' + fmtShort(x.postedOn) + ') ' + fmtNum(engagementsOf(x)) + ' engagements' + (x.url ? ' ' + x.url : ''))); }
+  if (top.length) { L.push('', 'Top posts:'); top.forEach((x, i) => L.push((i + 1) + '. ' + postTitle(x) + ' (' + fmtShort(x.postedOn) + ') ' + fmtNum(engagementsOf(x)) + ' engagements' + (x.url ? ' ' + x.url : ''))); }
   return L.join('\n');
 }
 
 function postsCSV(posts, data) {
   const esc = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const head = ['Client', 'Date', 'Time', 'Post', 'URL', 'Type', 'Pillars', 'Posted from'].concat(METRICS.map(m => m[1]), ['Engagements', 'Engagement rate %', 'Numbers updated', 'Notes']);
+  const head = ['Client', 'Date', 'Time', 'First line', 'Post text', 'Media links', 'URL', 'Type', 'Pillars', 'Posted from'].concat(METRICS.map(m => m[1]), ['Engagements', 'Engagement rate %', 'Numbers updated', 'Notes']);
   const rows = posts.map(x => {
     const c = data.clients[x.clientId] || {}; const m = x.metrics || {}; const sender = (c.senders || []).find(s => s.id === x.senderId);
-    return [c.name, x.postedOn, x.postedAt, x.hook, x.url, typeName(c, x.type), (x.pillarIds || []).map(id => (pillarOf(c, id) || {}).name).filter(Boolean).join('; '), sender ? sender.name : '']
+    return [c.name, x.postedOn, x.postedAt, postTitle(x), x.text || '', (x.media || []).map(m => m.url).join(' '), x.url, typeName(c, x.type), (x.pillarIds || []).map(id => (pillarOf(c, id) || {}).name).filter(Boolean).join('; '), sender ? sender.name : '']
       .concat(METRICS.map(k => m[k[0]] == null ? '' : m[k[0]]), [engagementsOf(x), erOf(num(m.impressions), engagementsOf(x)) == null ? '' : erOf(num(m.impressions), engagementsOf(x)), x.metricsOn || '', x.notes || '']);
   });
   return [head].concat(rows).map(r => r.map(esc).join(',')).join('\n');
@@ -281,8 +294,8 @@ function PostModal({ clientId, id }) {
   const existing = id ? data.posts.find(x => x.id === id && x.clientId === clientId) : null;
   const { pillars, types } = contentOf(client);
   const videoType = types.find(t => /video/i.test(t.name));
-  const [v, setV] = useState(() => existing ? Object.assign({ metrics: {} }, clone(existing)) : {
-    url: '', hook: '', postedOn: TODAY, postedAt: '', type: (types[0] || {}).id || '', pillarIds: [], senderId: (client.senders || []).length === 1 ? client.senders[0].id : '', metrics: {}, notes: '',
+  const [v, setV] = useState(() => existing ? Object.assign({ metrics: {}, media: [], text: existing.hook || '' }, clone(existing)) : {
+    url: '', text: '', media: [], postedOn: TODAY, postedAt: '', type: (types[0] || {}).id || '', pillarIds: [], senderId: (client.senders || []).length === 1 ? client.senders[0].id : '', metrics: {}, notes: '',
   });
   const [auto, setAuto] = useState('');
   const [busy, setBusy] = useState(false);
@@ -294,6 +307,8 @@ function PostModal({ clientId, id }) {
     if (t) { setV(Object.assign({}, v, { url: u, postedOn: t.on, postedAt: t.at })); setAuto('Date and time filled in from the link: ' + fmtShort(t.on) + ', ' + fmtTime(t.at) + '.'); }
     else { set('url', u); setAuto(''); }
   };
+  const setMedia = (i, k, x) => { const r = (v.media || []).slice(); r[i] = Object.assign({}, r[i], { [k]: x }); set('media', r); };
+  const addMedia = () => set('media', (v.media || []).concat({ url: '', kind: defaultKind(client, v.type) }));
   const togglePillar = pid => set('pillarIds', v.pillarIds.indexOf(pid) !== -1 ? v.pillarIds.filter(x => x !== pid) : v.pillarIds.concat(pid));
   const save = async e => {
     e.preventDefault();
@@ -304,10 +319,11 @@ function PostModal({ clientId, id }) {
     if (pillars.length && !v.pillarIds.length) { setErr('Tick at least one content pillar.'); return; }
     setBusy(true); setErr('');
     const before = existing ? JSON.stringify(existing.metrics || {}) : '{}';
+    if (String(v.text || '').length > 3000) { setBusy(false); setErr('LinkedIn posts can be up to 3,000 characters.'); return; }
     const metrics = {}; METRICS.forEach(([k]) => { if (v.metrics[k] !== '' && v.metrics[k] != null) metrics[k] = num(v.metrics[k]); });
     const changedNumbers = JSON.stringify(metrics) !== before && Object.keys(metrics).length > 0;
     const doc = Object.assign({}, existing || { id: uid('po'), clientId, createdAt: nowTs(), createdBy: UI.me || '' }, {
-      url, hook: String(v.hook || '').trim(), postedOn: v.postedOn, postedAt: v.postedAt || '', type: v.type, pillarIds: v.pillarIds.filter(pid => pillars.some(p => p.id === pid)),
+      url, text: String(v.text || '').replace(/\s+$/, ''), hook: firstLine(v.text), media: (v.media || []).map(m => ({ url: String(m.url || '').trim(), kind: m.kind || 'other' })).filter(m => /^https?:\/\//.test(m.url)), postedOn: v.postedOn, postedAt: v.postedAt || '', type: v.type, pillarIds: v.pillarIds.filter(pid => pillars.some(p => p.id === pid)),
       senderId: v.senderId || '', metrics, metricsOn: changedNumbers ? TODAY : (existing && existing.metricsOn) || '', notes: String(v.notes || '').trim(), updatedAt: nowTs(),
     });
     const dup = url && data.posts.find(x => x.clientId === clientId && x.url === url && x.id !== doc.id);
@@ -318,15 +334,24 @@ function PostModal({ clientId, id }) {
   };
   const remove = () => UI.open('confirm', { title: 'Delete this post?', danger: true, confirmLabel: 'Delete post', body: 'It\'s removed from the tracker and reports. The post on LinkedIn isn\'t touched.',
     onConfirm: async () => { if (await W.deletePost(existing)) UI.toast('Post deleted.'); } });
-  return html`<${Modal} title=${existing ? 'Edit post' : 'Add post'} sub=${client.name} size="wide" foot=${html`
+  return html`<${Modal} title=${existing ? 'Edit post' : 'Add post'} sub=${client.name} foot=${html`
       ${existing && html`<button type="button" class="btn ghost danger left" onClick=${remove}><${Icon} n="trash" s=${14} />Delete</button>`}
       <button type="button" class="btn" onClick=${() => UI.close()}>Cancel</button>
-      <button type="submit" form="post-form" class="btn primary" disabled=${busy}>${busy ? 'Saving…' : existing ? 'Save' : 'Add post'}</button>`}>
+      <button type="submit" form="post-form" class="btn primary" disabled=${busy}>${busy ? 'Saving…' : existing ? 'Save' : 'Add post'}</button>`} size="xwide">
+    <div class="post-editor">
     <form id="post-form" class="stack" onSubmit=${save}>
       <label class="field"><span>Post URL <span class="hint">paste the link and the date and time fill in</span></span>
         <input id="po-url" class="input" data-autofocus placeholder="https://www.linkedin.com/posts/…" value=${v.url} onInput=${e => onUrl(e.target.value)} />
         ${auto && html`<span class="hint good-text"><${Icon} n="check" s=${12} /> ${auto}</span>`}</label>
-      <label class="field"><span>Hook or title <span class="hint">first line, to recognise it</span></span><input id="po-hook" class="input" value=${v.hook} onInput=${e => set('hook', e.target.value)} /></label>
+      <label class="field"><span>Post text <span class="hint">paste the complete post, the preview updates on the right</span></span>
+        <textarea id="po-text" class="textarea post-text" rows="9" placeholder="Paste the full LinkedIn post here…" value=${v.text} onInput=${e => set('text', e.target.value)}></textarea>
+        <span class=${'hint' + (String(v.text || '').length > 3000 ? ' bad-text' : '')}>${fmtNum(String(v.text || '').length)} / 3,000 characters</span></label>
+      <div class="field"><span>Image, PDF or video <span class="hint">paste a Google Drive link (shared as "Anyone with the link"). Files aren't uploaded to the tool.</span></span>
+        ${(v.media || []).map((m, i) => html`<div class="team-row" key=${i}>
+          <select class="select sm" style="width:150px" aria-label="File type" value=${m.kind} onChange=${e => setMedia(i, 'kind', e.target.value)}>${MEDIA_KINDS.map(([k, l]) => html`<option key=${k} value=${k} selected=${m.kind === k}>${l}</option>`)}</select>
+          <input id=${'po-media-' + i} class="input sm" placeholder="https://drive.google.com/file/d/…" value=${m.url} onInput=${e => setMedia(i, 'url', e.target.value)} />
+          <button type="button" class="btn sm ghost icon" aria-label="Remove link" onClick=${() => set('media', v.media.filter((x, j) => j !== i))}><${Icon} n="trash" s=${13} /></button></div>`)}
+        <div><button type="button" class="btn sm" onClick=${addMedia}><${Icon} n="link" s=${13} />Add Drive link</button></div></div>
       <div class="fields">
         <label class="field"><span>Date</span><input id="po-date" class="input" type="date" value=${v.postedOn} onInput=${e => set('postedOn', e.target.value)} /></label>
         <label class="field"><span>Time</span><input id="po-time" class="input" type="time" value=${v.postedAt} onInput=${e => set('postedAt', e.target.value)} /></label>
@@ -349,7 +374,62 @@ function PostModal({ clientId, id }) {
       <label class="field"><span>Notes</span><textarea id="po-notes" class="textarea" rows="2" value=${v.notes} onInput=${e => set('notes', e.target.value)}></textarea></label>
       ${err && html`<div class="note-box bad">${err}</div>`}
     </form>
+    <aside class="post-preview-col"><div class="preview-label">Preview</div><${PostCard} post=${v} client=${client} expanded=${true} /></aside>
+    </div>
   <//>`;
+}
+
+/* A post drawn the way it looks on LinkedIn. */
+function PostCard({ post, client, expanded, onOpen }) {
+  const [more, setMore] = useState(!!expanded);
+  const sender = client && (client.senders || []).find(s => s.id === post.senderId);
+  const name = sender ? sender.name : client ? client.name : '';
+  const text = String(post.text || post.hook || '');
+  const long = text.length > 210 || text.split('\n').length > 3;
+  const shown = more || !long ? text : text.slice(0, Math.min(210, text.split('\n').slice(0, 3).join('\n').length)).replace(/\s+$/, '');
+  const m = post.metrics || {};
+  const media = (post.media || []).filter(x => x && x.url);
+  return html`<article class="li-card" onClick=${onOpen}>
+    <header class="li-head"><span class="li-av">${(name || '?').charAt(0).toUpperCase()}</span>
+      <div><strong>${name || 'Posted from'}</strong><div class="li-sub">${post.postedOn ? fmtShort(post.postedOn) + (post.postedAt ? ' · ' + fmtTime(post.postedAt) : '') : ''}${client ? ' · ' + typeName(client, post.type) : ''}</div>
+        <div class="li-pills">${(post.pillarIds || []).map(id => html`<${PillarPill} key=${id} pillar=${pillarOf(client, id)} />`)}</div></div></header>
+    ${text ? html`<div class="li-text">${shown}${long && !more && html`<button type="button" class="li-more" onClick=${e => { e.stopPropagation(); setMore(true); }}>…more</button>`}</div>`
+      : html`<div class="li-text muted">The post text shows here.</div>`}
+    ${media.map((x, i) => html`<${MediaBox} key=${i} m=${x} />`)}
+    ${(m.impressions || m.reactions || m.comments || m.reposts) ? html`<footer class="li-stats">
+      <span>${fmtNum(m.reactions || 0)} likes</span><span>${fmtNum(m.comments || 0)} comments · ${fmtNum(m.reposts || 0)} reposts</span>
+      ${num(m.impressions) > 0 && html`<span class="li-imp">${fmtNum(m.impressions)} impressions · ${erOf(num(m.impressions), engagementsOf(post))}%</span>`}</footer>` : null}
+    ${post.url && html`<a class="li-link" href=${post.url} target="_blank" rel="noopener noreferrer" onClick=${e => e.stopPropagation()}>Open on LinkedIn <${Icon} n="external" s=${11} /></a>`}
+  </article>`;
+}
+function MediaBox({ m }) {
+  const [bad, setBad] = useState(false);
+  const thumb = mediaThumb(m.url);
+  useEffect(() => setBad(false), [m.url]);
+  const label = (MEDIA_KINDS.find(k => k[0] === m.kind) || MEDIA_KINDS[3])[1];
+  const open = e => { e.stopPropagation(); if (driveId(m.url) && m.kind !== 'image') UI.open('media', { url: m.url, kind: m.kind }); else window.open(m.url, '_blank', 'noopener'); };
+  return html`<div class=${'li-media kind-' + m.kind} role="button" tabIndex="0" onClick=${open} title="Open the file">
+    ${thumb && !bad ? html`<img src=${thumb} alt=${label} loading="lazy" referrerpolicy="no-referrer" onError=${() => setBad(true)} />`
+      : html`<div class="li-file"><${Icon} n=${m.kind === 'video' ? 'play' : 'link'} s=${18} /><span>${label}${driveId(m.url) ? ' on Google Drive' : ''}</span><span class="muted" style="font-size:12px">${thumb ? 'No preview: check the file is shared with "Anyone with the link"' : 'Click to open'}</span></div>`}
+    ${m.kind === 'video' && thumb && !bad && html`<span class="li-play"><${Icon} n="play" s=${22} /></span>`}
+    ${m.kind === 'pdf' && thumb && !bad && html`<span class="li-tag">PDF</span>`}
+  </div>`;
+}
+/* Video or PDF from Drive, played in the tool. */
+function MediaModal({ url, kind }) {
+  const id = driveId(url);
+  return html`<${Modal} title=${kind === 'video' ? 'Video' : 'Document'} size="wide" foot=${html`<a class="btn" href=${url} target="_blank" rel="noopener noreferrer"><${Icon} n="external" s=${14} />Open in Drive</a><button type="button" class="btn primary" onClick=${() => UI.close()}>Close</button>`}>
+    <div class="media-frame"><iframe src=${'https://drive.google.com/file/d/' + id + '/preview'} allow="autoplay" allowfullscreen title="File preview"></iframe></div>
+  <//>`;
+}
+/* Every post in the view, as it looks on LinkedIn. */
+function PostFeed({ posts, data }) {
+  const [shown, setShown] = useState(30);
+  if (!posts.length) return html`<div class="panel"><${Empty} icon="calendar" title="No posts in this view">Add posts, or change the period or filters.</${Empty}></div>`;
+  return html`<div>
+    <div class="li-feed">${posts.slice(0, shown).map(x => html`<${PostCard} key=${x.id} post=${x} client=${data.clients[x.clientId]} onOpen=${() => can('write', x.clientId) && UI.open('post', { clientId: x.clientId, id: x.id })} />`)}</div>
+    ${posts.length > shown && html`<div style="text-align:center;margin-top:12px"><button type="button" class="btn sm" onClick=${() => setShown(shown + 30)}>Show more posts</button></div>`}
+  </div>`;
 }
 
 /* The client's master lists: content pillars (with colour and monthly target) and post types. */

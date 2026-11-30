@@ -1007,3 +1007,34 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 .cal-post { font: inherit; font-size: 11.5px; text-align: left; border: 0; border-left: 3px solid; background: rgba(13,13,13,.04); border-radius: 4px; padding: 3px 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { .kpis.kpis-4, .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media print { .rail, .toolbar, .head-actions, .hint-bar, .btn { display: none !important; } }
+
+/* Post editor with live preview, and the LinkedIn-style feed */
+.modal.xwide { width: min(1180px, 100%); }
+.post-editor { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); gap: 24px; align-items: start; }
+.post-preview-col { position: sticky; top: 0; background: #F3F2EF; border-radius: 16px; padding: 14px; }
+.preview-label { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ember, #C94A00); margin-bottom: 8px; font-weight: 600; }
+.textarea.post-text { min-height: 190px; font-size: 14px; line-height: 1.5; }
+.bad-text { color: var(--bad, #b3261e); }
+.li-card { background: #fff; border: 1px solid rgba(13,13,13,.1); border-radius: 12px; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; cursor: default; }
+.li-feed .li-card { cursor: pointer; }
+.li-feed .li-card:hover { border-color: rgba(13,13,13,.25); }
+.li-head { display: flex; gap: 10px; align-items: flex-start; }
+.li-av { width: 42px; height: 42px; border-radius: 999px; background: #0D0D0D; color: #FBFAF8; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+.li-sub { font-size: 12px; color: var(--ink-3, #63636B); }
+.li-pills { margin-top: 4px; }
+.li-text { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.45; color: #0D0D0D; }
+.li-more { border: 0; background: none; color: var(--ink-3, #63636B); font: inherit; cursor: pointer; padding: 0 0 0 2px; }
+.li-more:hover { text-decoration: underline; }
+.li-media { position: relative; margin: 0 -16px; background: #f3f2ef; cursor: pointer; overflow: hidden; }
+.li-media img { display: block; width: 100%; max-height: 520px; object-fit: contain; background: #000; }
+.li-media.kind-image img { background: #f3f2ef; }
+.li-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 28px 16px; text-align: center; font-size: 13px; }
+.li-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; border-radius: 999px; background: rgba(13,13,13,.7); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.li-tag { position: absolute; top: 10px; right: 10px; background: #0D0D0D; color: #FBFAF8; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+.li-stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--ink-3, #63636B); border-top: 1px solid rgba(13,13,13,.08); padding-top: 8px; }
+.li-imp { width: 100%; }
+.li-link { font-size: 12.5px; align-self: flex-start; }
+.li-feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.media-frame { position: relative; padding-top: 62%; background: #000; border-radius: 12px; overflow: hidden; }
+.media-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 980px) { .post-editor { grid-template-columns: minmax(0, 1fr); } .post-preview-col { position: static; } }

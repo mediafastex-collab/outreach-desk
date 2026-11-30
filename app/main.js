@@ -12,6 +12,7 @@ const MODALS = {
   date: p => html`<${DateModal} ...${p} />`,
   range: p => html`<${RangeModal} ...${p} />`,
   post: p => html`<${PostModal} clientId=${p.clientId} id=${p.id} />`,
+  media: p => html`<${MediaModal} url=${p.url} kind=${p.kind} />`,
   contentSetup: p => html`<${ContentSetupModal} clientId=${p.clientId} />`,
   password: () => html`<${PasswordModal} />`,
   user: p => html`<${UserModal} ...${p} />`,
