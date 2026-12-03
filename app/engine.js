@@ -923,7 +923,7 @@ function prospectTasks(p, ctx) {
   return out;
 }
 
-function emptyUsage() { return { invitesToday: 0, invitesWeek: 0, messagesToday: 0, touchesToday: 0 }; }
+function emptyUsage() { return { invitesToday: 0, invitesWeek: 0, messagesToday: 0, touchesToday: 0, inviteDays: {} }; }
 function senderUsage(prospects, t) {
   const map = {};
   const weekStart = addDays(t, -6);
@@ -933,7 +933,7 @@ function senderUsage(prospects, t) {
       const key = p.clientId + '|' + (e.sid || p.senderId || 'none');
       const u = map[key] || (map[key] = emptyUsage());
       const g = groupOf(e.stepType);
-      if (g === 'invite') { u.invitesWeek++; if (e.on === t) u.invitesToday++; }
+      if (g === 'invite') { u.invitesWeek++; u.inviteDays[e.on] = (u.inviteDays[e.on] || 0) + 1; if (e.on === t) u.invitesToday++; }
       else if (e.on === t) { if (g === 'message') u.messagesToday++; else u.touchesToday++; }
     }
   }
@@ -949,6 +949,20 @@ function inviteAllowance(sender, usage) {
   return Math.max(0, a);
 }
 
+/* Why invites are paused today and the first day they can go out again (rolling 7-day weekly limit). */
+function invitePause(sender, usage, t) {
+  if (!sender || inviteAllowance(sender, usage) > 0) return null;
+  const d = parseInt(sender.dailyInvites, 10) || 0, w = parseInt(sender.weeklyInvites, 10) || 0;
+  const weekly = w > 0 && usage.invitesWeek >= w;
+  if (!weekly) return { reason: 'daily', on: addDays(t, 1), limit: d, used: usage.invitesToday };
+  const days = usage.inviteDays || {};
+  for (let k = 1; k <= 7; k++) {
+    const day = addDays(t, k), from = addDays(day, -6);
+    let n = 0; for (const on in days) if (on >= from && on <= t) n += days[on];
+    if (n < w) return { reason: 'weekly', on: day, limit: w, used: usage.invitesWeek, free: Math.min(w - n, d > 0 ? d : Infinity) };
+  }
+  return { reason: 'weekly', on: addDays(t, 7), limit: w, used: usage.invitesWeek };
+}
 const GROUP_RANK = { reply: 0, message: 1, reminder: 2, touch: 3, invite: 4, pending: 5 };
 /* Overdue first, then scheduled times in clock order, then "any time" tasks by type. */
 function taskOrder(x, y) {

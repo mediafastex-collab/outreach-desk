@@ -110,6 +110,13 @@ function ShowMore({ shown, total, step, onMore }) {
   return html`<div class="panel-pad"><button type="button" class="btn sm" onClick=${onMore}>Show ${Math.min(step, total - shown)} more of ${fmtNum(total - shown)}</button></div>`;
 }
 
+function pauseText(a) {
+  const s = a.sender, ps = invitePause(s, a.usage, TODAY), who = s ? s.name : 'This account';
+  const n = plural(a.overLimit.length, 'connection request');
+  if (ps && ps.reason === 'weekly') return html`<strong>${n} on hold.</strong> ${who} has sent ${ps.used} of ${ps.limit} invites in the last 7 days (weekly limit). Invites start again on <strong>${fmtLong(ps.on)}</strong>${ps.free && ps.free !== Infinity ? ' with ' + ps.free + ' available' : ''}. You can change the limit in Clients → LinkedIn accounts.`;
+  if (ps && ps.reason === 'daily') return html`<strong>${n} on hold.</strong> ${who} has sent today's ${ps.limit} invites. More go out tomorrow.`;
+  return html`${n} more queued for the next working day.`;
+}
 function AccountGroup({ a, tasks }) {
   const data = currentData();
   const [limit, setLimit] = useState(30);
@@ -146,7 +153,7 @@ function AccountGroup({ a, tasks }) {
     ${tasks.slice(0, limit).map(x => html`<${TaskRow} key=${x.key} task=${x} />`)}
     <${ShowMore} shown=${limit} total=${tasks.length} step=${50} onMore=${() => setLimit(limit + 50)} />
     ${a.overLimit.length > 0 && html`<div class="overflow-note"><${Icon} n="info" s=${14} />
-      ${plural(a.overLimit.length, 'more invite')} queued. ${s ? s.name : 'This account'} has used today's invite allowance, so they move to the next working day.</div>`}
+      ${pauseText(a)}</div>`}
   </section>`;
 }
 
@@ -403,6 +410,7 @@ function TodayView() {
         action=${html`<div class="btn-row" style="justify-content:center"><${HelpButton} view="today" /><button type="button" class="btn primary" onClick=${() => UI.open('client', {})}><${Icon} n="plus" s=${14} />Add client</button></div>`}>
         Each client gets one or more LinkedIn sending accounts. Then add prospects and this page fills itself.</${Empty}></div>` : html`
 
+    ${board.accounts.filter(a => a.overLimit.length > 0).map(a => html`<div class="note-box warn pause-banner" key=${'pause-' + a.key}><${Icon} n="pause" s=${14} /><span>${board.accounts.length > 1 ? html`<strong>${a.client.name}${a.sender ? ' · ' + a.sender.name : ''}:</strong> ` : ''}${pauseText(a)}</span></div>`)}
     <div class="stats">
       ${stat('Replies waiting', c.replies, 'var(--reply)', () => go('todo', { group: g === 'reply' && tab === 'todo' ? 'all' : 'reply' }), tab === 'todo' && g === 'reply')}
       ${stat('Overdue', c.overdue, 'var(--overdue)', () => go('todo', { group: g === 'overdue' && tab === 'todo' ? 'all' : 'overdue' }), tab === 'todo' && g === 'overdue')}

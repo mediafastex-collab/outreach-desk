@@ -1038,3 +1038,4 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 .media-frame { position: relative; padding-top: 62%; background: #000; border-radius: 12px; overflow: hidden; }
 .media-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 @media (max-width: 980px) { .post-editor { grid-template-columns: minmax(0, 1fr); } .post-preview-col { position: static; } }
+.pause-banner { display: flex; gap: 8px; align-items: flex-start; }
