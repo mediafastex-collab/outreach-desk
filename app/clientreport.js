@@ -3,7 +3,7 @@
    shared by the in-app reports and the downloadable client report (Outreach, Personal branding, or both). */
 'use strict';
 
-const BRAND = { ink: '#0D0D0D', paper: '#FBFAF8', orange: '#FF6600', ember: '#C94A00', slate: '#63636B', line: '#E6E3DD', soft: '#F1EFEA', mid: '#B9B5AD' };
+const BRAND = { ink: '#0D0D0D', paper: '#FBFAF8', orange: '#FF6600', ember: '#C94A00', slate: '#63636B', fill: '#F4B183', deep: '#8A3200', line: '#E6E3DD', soft: '#F1EFEA', mid: '#B9B5AD' };
 const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FX_SVG = (h, ink) => '<svg viewBox="138 155 338 306" width="' + Math.round(h * 338 / 306) + '" height="' + h + '" aria-hidden="true"><path fill="' + (ink || BRAND.ink) + '" d="M138 241H261.33L290.67 285H138ZM138 330H291.33L262 374H181V461H138Z"/><path fill="' + (ink || BRAND.ink) + '" d="M416 155H476L380.5 298.25L350.5 253.25ZM416 461H476L380.5 317.75L350.5 362.75Z"/><path fill="#FF6600" d="M204 155H264L366 308L264 461H204L306 308Z"/></svg>';
 
@@ -42,7 +42,7 @@ function svgFunnel(steps, opts) {
   let s = '<svg viewBox="0 0 ' + o.w + ' ' + h + '" width="100%" role="img" font-family="Inter, sans-serif">';
   steps.forEach((st, i) => {
     const bw = Math.max(st.v > 0 ? 4 : 0, (st.v / max) * iw), yy = i * rowH + 8;
-    const color = i === steps.length - 1 ? BRAND.orange : i === 0 ? BRAND.ink : ['#3A3A3D', '#5A5A5F', '#7D7B78', '#A19E98'][Math.min(3, i - 1)];
+    const color = i === steps.length - 1 ? BRAND.orange : i === 0 ? BRAND.ember : ['#D9692A', '#E8874F', '#F2A877', '#F6C39E'][Math.min(3, i - 1)];
     s += '<text x="0" y="' + (yy + 19) + '" font-size="13" fill="' + BRAND.ink + '">' + escH(st.label) + '</text>';
     s += '<rect x="' + lab + '" y="' + yy + '" width="' + iw + '" height="28" rx="6" fill="' + BRAND.soft + '"/>';
     if (bw > 0) s += '<rect x="' + lab + '" y="' + yy + '" width="' + bw + '" height="28" rx="6" fill="' + color + '"/>';
@@ -71,7 +71,7 @@ function legendHtml(segs, fmt) {
 /* Horizontal bars: rows [{ label, v, color, note }] */
 function hbarsHtml(rows, fmt) {
   const max = Math.max(1, ...rows.map(r => r.v));
-  return '<div class="cr-hbars">' + rows.map(r => '<div class="row"><span class="lb">' + escH(r.label) + '</span><span class="tr"><span style="width:' + Math.max(r.v > 0 ? 2 : 0, r.v / max * 100) + '%;background:' + (r.color || BRAND.ink) + '"></span></span><span class="vl">' + (fmt ? fmt(r.v) : fmtNum(r.v)) + (r.note ? ' <em>' + escH(r.note) + '</em>' : '') + '</span></div>').join('') + '</div>';
+  return '<div class="cr-hbars">' + rows.map(r => '<div class="row"><span class="lb">' + escH(r.label) + '</span><span class="tr"><span style="width:' + Math.max(r.v > 0 ? 2 : 0, r.v / max * 100) + '%;background:' + (r.color || BRAND.fill) + '"></span></span><span class="vl">' + (fmt ? fmt(r.v) : fmtNum(r.v)) + (r.note ? ' <em>' + escH(r.note) + '</em>' : '') + '</span></div>').join('') + '</div>';
 }
 function deltaHtml(cur, prev, rate) {
   if (prev == null || cur == null) return '';
@@ -84,7 +84,7 @@ function deltaHtml(cur, prev, rate) {
 }
 
 /* ---------- report data ---------- */
-const STATUS_COLORS = { queued: '#D9D6D0', invited: '#A19E98', connected: '#5A5A5F', active: '#3A3A3D', replied: '#C94A00', interested: '#FF6600', nurture: '#F0B27A', meeting: '#0D0D0D', not_interested: '#E8E5DF', finished: '#ECEAE5', withdrawn: '#F3F1ED', paused: '#E0DDD7' };
+const STATUS_COLORS = { queued: '#D9D6D0', invited: '#C9C4BC', connected: '#F6C39E', active: '#E8874F', replied: '#C94A00', interested: '#FF6600', nurture: '#F0B27A', meeting: '#8A3200', not_interested: '#E8E5DF', finished: '#ECEAE5', withdrawn: '#F3F1ED', paused: '#E0DDD7' };
 function outreachReport(data, clientId, range) {
   const ps = data.prospects.filter(p => !clientId || p.clientId === clientId);
   const a = analyze(ps, range), pr = prevRange(range), prev = pr ? analyze(ps, pr) : null;
@@ -204,7 +204,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
     n++;
     const a = O.a, p = O.prev ? O.prev : null;
     const funnel = [{ label: 'Invited', v: a.funnel.invited }, { label: 'Accepted', v: a.funnel.accepted }, { label: 'Replied', v: a.funnel.replied }, { label: 'Positive reply', v: a.funnel.positive }, { label: 'Meeting booked', v: a.funnel.meeting }];
-    const replyRows = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([l, v], i) => ({ label: l, v, color: i === 0 ? BRAND.orange : BRAND.ink }));
+    const replyRows = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([l, v], i) => ({ label: l, v, color: i === 0 ? BRAND.orange : BRAND.fill }));
     body += '<section class="section">' + sec(String(n).padStart(2, '0'), 'Outreach', 'LinkedIn outreach', 'Connection requests and conversations run from ' + (client ? client.name + '\'s' : 'the') + ' LinkedIn profile.')
       + '<div class="kpis">'
       + kpi('Connection requests', fmtNum(a.k.invites), p && deltaHtml(a.k.invites, p.k.invites), '', true)
@@ -214,7 +214,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('Positive replies', fmtNum(a.k.positive), p && deltaHtml(a.k.positive, p.k.positive))
       + kpi('Meetings booked', fmtNum(a.k.meetings), p && deltaHtml(a.k.meetings, p.k.meetings), '', true)
       + '</div>'
-      + card('Activity over time', '<div class="legend"><span><i style="background:' + BRAND.ink + '"></i>Connection requests</span><span><i style="background:' + BRAND.orange + '"></i>Messages</span></div>' + svgColumns(O.series.points, [{ k: 'invites', color: BRAND.ink }, { k: 'messages', color: BRAND.orange }]), O.series.weekly ? 'Per week' : 'Per day')
+      + card('Activity over time', '<div class="legend"><span><i style="background:' + BRAND.ember + '"></i>Connection requests</span><span><i style="background:' + BRAND.orange + '"></i>Messages</span></div>' + svgColumns(O.series.points, [{ k: 'invites', color: BRAND.ember }, { k: 'messages', color: BRAND.orange }]), O.series.weekly ? 'Per week' : 'Per day')
       + '<div class="two">'
       + card('Conversion funnel', funnel[0].v ? svgFunnel(funnel) : '<p class="empty">No connection requests in this period.</p>', 'People invited in this period')
       + card('Pipeline today', O.pipeline.length ? '<div class="donut-wrap">' + svgDonut(O.pipeline, fmtNum(O.total), 'prospects') + legendHtml(O.pipeline) + '</div>' : '<p class="empty">No prospects yet.</p>', 'All prospects, by stage')
@@ -226,7 +226,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
   if (C) {
     n++;
     const s = C.s, p = C.prev;
-    const pillSegs = C.byPillar.map(g => ({ label: g.p.name, v: g.n, color: g.p.color || BRAND.ink })).filter(x => x.v);
+    const pillSegs = C.byPillar.map(g => ({ label: g.p.name, v: g.n, color: g.p.color || BRAND.orange })).filter(x => x.v);
     const isMonth = range.from && range.from.slice(8) === '01' && addDays(range.to, 1).slice(8) === '01';
     body += '<section class="section">' + sec(String(n).padStart(2, '0'), 'Personal branding', 'LinkedIn content', 'What went out on ' + (client ? client.name + '\'s' : 'the') + ' profile and how it performed.')
       + '<div class="kpis">'
@@ -237,13 +237,13 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('New followers', fmtNum(s.followers), p && deltaHtml(s.followers, p.followers))
       + kpi('Avg. engagements', s.n ? fmtNum(Math.round(s.eng / s.n)) : '–', '', 'per post')
       + '</div>'
-      + (C.timeline.length ? card('Impressions per post', svgColumns(C.timeline, [{ k: 'impressions', color: BRAND.ink }], { h: 200 }), 'In the order they went out') : '')
+      + (C.timeline.length ? card('Impressions per post', svgColumns(C.timeline, [{ k: 'impressions', color: BRAND.orange }], { h: 200 }), 'In the order they went out') : '')
       + '<div class="two">'
       + card('Content pillar mix', pillSegs.length ? '<div class="donut-wrap">' + svgDonut(pillSegs, fmtNum(s.n), 'posts') + legendHtml(pillSegs) + '</div>' : '<p class="empty">No pillars tagged yet.</p>', 'A post with two pillars counts in both')
-      + card('Post types', C.byType.length ? hbarsHtml(C.byType.map((g, i) => ({ label: g.t.name, v: g.n, color: i === 0 ? BRAND.orange : BRAND.ink, note: g.er != null ? g.er + '% ER' : '' }))) : '<p class="empty">No posts in this period.</p>', 'Posts and engagement rate')
+      + card('Post types', C.byType.length ? hbarsHtml(C.byType.map((g, i) => ({ label: g.t.name, v: g.n, color: i === 0 ? BRAND.orange : BRAND.fill, note: g.er != null ? g.er + '% ER' : '' }))) : '<p class="empty">No posts in this period.</p>', 'Posts and engagement rate')
       + '</div>'
       + (C.byPillar.length ? card('Pillar performance', '<table><thead><tr><th>Pillar</th><th class="n">Posts</th>' + (isMonth ? '<th class="n">Target</th>' : '') + '<th class="n">Impressions</th><th class="n">Engagements</th><th class="n">Eng. rate</th></tr></thead><tbody>'
-        + C.byPillar.map(g => '<tr><td><span class="dot" style="background:' + (g.p.color || BRAND.ink) + '"></span>' + escH(g.p.name) + '</td><td class="n">' + g.n + '</td>' + (isMonth ? '<td class="n">' + (num(g.p.target) ? (g.n >= num(g.p.target) ? '<b class="hit">' + g.n + '/' + num(g.p.target) + '</b>' : g.n + '/' + num(g.p.target)) : '–') + '</td>' : '') + '<td class="n">' + fmtNum(g.imp) + '</td><td class="n">' + fmtNum(g.eng) + '</td><td class="n">' + (g.er == null ? '–' : g.er + '%') + '</td></tr>').join('')
+        + C.byPillar.map(g => '<tr><td><span class="dot" style="background:' + (g.p.color || BRAND.orange) + '"></span>' + escH(g.p.name) + '</td><td class="n">' + g.n + '</td>' + (isMonth ? '<td class="n">' + (num(g.p.target) ? (g.n >= num(g.p.target) ? '<b class="hit">' + g.n + '/' + num(g.p.target) + '</b>' : g.n + '/' + num(g.p.target)) : '–') + '</td>' : '') + '<td class="n">' + fmtNum(g.imp) + '</td><td class="n">' + fmtNum(g.eng) + '</td><td class="n">' + (g.er == null ? '–' : g.er + '%') + '</td></tr>').join('')
         + '</tbody></table>') : '')
       + (C.top.length ? card('Top posts', '<div class="tops">' + C.top.map((x, i) => {
         const m = x.metrics || {}; const txt = String(x.text || x.hook || '');
@@ -252,7 +252,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
           + '<div class="top-stats"><span><b>' + fmtNum(m.impressions || 0) + '</b> impressions</span><span><b>' + fmtNum(m.reactions || 0) + '</b> likes</span><span><b>' + fmtNum(m.comments || 0) + '</b> comments</span><span><b>' + fmtNum(m.reposts || 0) + '</b> shares</span>' + (num(m.impressions) ? '<span class="er">' + erOf(num(m.impressions), engagementsOf(x)) + '% ER</span>' : '') + '</div>'
           + (x.url ? '<a href="' + escH(x.url) + '">View on LinkedIn</a>' : '') + '</div></article>';
       }).join('') + '</div>', 'Most engagements') : '')
-      + (s.n ? card('When posts went out', hbarsHtml(C.byDay.map(g => ({ label: g.d, v: g.n, color: g.er != null && g.er === Math.max(...C.byDay.map(z => z.er || 0)) ? BRAND.orange : BRAND.ink, note: g.er != null ? g.er + '% ER' : '' }))), 'Posts per weekday · orange = best engagement rate') : '')
+      + (s.n ? card('When posts went out', hbarsHtml(C.byDay.map(g => ({ label: g.d, v: g.n, color: g.er != null && g.er === Math.max(...C.byDay.map(z => z.er || 0)) ? BRAND.orange : BRAND.fill, note: g.er != null ? g.er + '% ER' : '' }))), 'Posts per weekday · orange = best engagement rate') : '')
       + '</section>';
   }
 
@@ -261,10 +261,10 @@ function clientReportHtml(data, clientId, range, kind, notes) {
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; background: #E9E6E0; color: #0D0D0D; font: 13px/1.5 Inter, system-ui, sans-serif; }
-.toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 24px; background: #0D0D0D; color: #FBFAF8; }
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 24px; background: #FFFFFF; color: #0D0D0D; border-bottom: 1px solid #E6E3DD; }
 .toolbar .t { font-size: 13px; opacity: .85; } .toolbar .b { display: flex; gap: 8px; }
-.toolbar button { font: 600 13px Inter, sans-serif; border-radius: 999px; padding: 9px 18px; cursor: pointer; border: 1px solid rgba(251,250,248,.3); background: transparent; color: #FBFAF8; }
-.toolbar button.main { background: #FBFAF8; color: #0D0D0D; border-color: #FBFAF8; }
+.toolbar button { font: 600 13px Inter, sans-serif; border-radius: 999px; padding: 9px 18px; cursor: pointer; border: 1px solid #E6E3DD; background: transparent; color: #0D0D0D; }
+.toolbar button.main { background: #FF6600; color: #FFFFFF; border-color: #FF6600; }
 .doc { width: 210mm; margin: 24px auto 60px; background: #FBFAF8; padding: 16mm 14mm; box-shadow: 0 10px 40px rgba(13,13,13,.12); }
 h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 0; letter-spacing: -0.01em; }
 .eyebrow { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #C94A00; font-weight: 600; }
@@ -273,7 +273,7 @@ h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 
 .brand { display: flex; align-items: center; gap: 10px; } .brand strong { display: block; font-size: 15px; letter-spacing: .08em; } .brand span { display: block; font-size: 9.5px; letter-spacing: .32em; color: #63636B; }
 .cover-date { font-size: 11px; color: #63636B; }
 .cover-main { padding: 18mm 0 10mm; } .cover-main h1 { font-size: 54px; line-height: 1.02; margin-top: 10px; } .period { font-size: 15px; color: #63636B; margin: 10px 0 0; }
-.glance { display: grid; grid-template-columns: repeat(${Math.min(6, Math.max(3, glance.length))}, 1fr); border-top: 2px solid #0D0D0D; }
+.glance { display: grid; grid-template-columns: repeat(${Math.min(6, Math.max(3, glance.length))}, 1fr); border-top: 2px solid #FF6600; }
 .glance > div { padding: 14px 12px 4px 0; } .glance .v { font-family: Newsreader, Georgia, serif; font-size: 34px; line-height: 1; } .glance .k { font-size: 11px; color: #63636B; margin-top: 6px; }
 .glance > div:first-child .v { color: #0D0D0D; }
 .notes { margin-top: 10mm; padding: 16px 18px; background: #fff; border: 1px solid #E6E3DD; border-left: 3px solid #FF6600; border-radius: 0 14px 14px 0; }
@@ -282,7 +282,7 @@ h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 
 .sec-head { margin-bottom: 7mm; } .sec-head .num { display: inline-block; margin-right: 10px; color: #0D0D0D; } .sec-head h2 { font-size: 36px; margin-top: 6px; } .lede { color: #63636B; margin: 6px 0 0; font-size: 13px; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
 .kpi { background: #fff; border: 1px solid #E6E3DD; border-radius: 16px; padding: 14px 16px; break-inside: avoid; }
-.kpi.hero { background: #0D0D0D; border-color: #0D0D0D; color: #FBFAF8; } .kpi.hero .k, .kpi.hero .s span { color: #BDB9B1; }
+.kpi.hero { background: #FFF1E6; border-color: #F6C39E; color: #0D0D0D; } .kpi.hero .k { color: #C94A00; } .kpi.hero .s span { color: #63636B; }
 .kpi .k { font-size: 11.5px; color: #63636B; } .kpi .v { font-family: Newsreader, Georgia, serif; font-size: 34px; line-height: 1.1; margin-top: 4px; } .kpi .s { font-size: 11px; margin-top: 4px; min-height: 14px; } .kpi .s span { color: #63636B; }
 .cr-delta { font-weight: 600; font-size: 11px; } .cr-delta.up { color: #1D7A46; } .cr-delta.down { color: #B3261E; } .cr-delta.flat { color: #63636B; }
 .kpi.hero .cr-delta.up { color: #7CD69F; } .kpi.hero .cr-delta.down { color: #FF9A8F; }
@@ -299,7 +299,7 @@ h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 
 table { width: 100%; border-collapse: collapse; font-size: 12px; } th { text-align: left; font-weight: 500; color: #63636B; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; border-bottom: 1px solid #E6E3DD; }
 td { padding: 8px; border-bottom: 1px solid #F1EFEA; } .n { text-align: right; font-variant-numeric: tabular-nums; } .dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 8px; } .hit { color: #1D7A46; }
 .tops { display: flex; flex-direction: column; gap: 10px; } .top { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid #F1EFEA; } .top:first-child { border-top: 0; padding-top: 0; }
-.rank { width: 30px; height: 30px; border-radius: 999px; background: #0D0D0D; color: #FBFAF8; display: flex; align-items: center; justify-content: center; font-family: Newsreader, Georgia, serif; font-size: 16px; } .top:first-child .rank { background: #FF6600; color: #0D0D0D; }
+.rank { width: 30px; height: 30px; border-radius: 999px; background: #FF6600; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: Newsreader, Georgia, serif; font-size: 16px; } .top:first-child .rank { background: #FF6600; color: #0D0D0D; }
 .top-meta { font-size: 10.5px; color: #63636B; } .top p { margin: 4px 0 8px; font-size: 12.5px; line-height: 1.5; } .top-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #63636B; } .top-stats b { color: #0D0D0D; } .top-stats .er { color: #C94A00; font-weight: 600; }
 .top a { font-size: 11px; color: #C94A00; } .empty { color: #63636B; font-size: 12px; margin: 0; }
 .footer { margin-top: 10mm; padding-top: 6mm; border-top: 1px solid #E6E3DD; display: flex; justify-content: space-between; font-size: 10.5px; color: #63636B; }

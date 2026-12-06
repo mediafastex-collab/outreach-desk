@@ -31,8 +31,8 @@
   --muted-bg: #F0EEE9;
   --muted-fg: #55555C;
   --series-1: #FF6600;
-  --series-2: #0D0D0D;
-  --series-reply: #6340CF;
+  --series-2: #C94A00;
+  --series-reply: #E8874F;
   --grid: #ECE9E3;
   --axis: #D6D2CA;
   --overlay: rgba(13, 13, 13, 0.42);
@@ -1067,6 +1067,6 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 .report-kind span { font-size: 12.5px; color: var(--ink-3, #63636B); line-height: 1.4; }
 .report-kind .rk-meta { margin-top: auto; padding-top: 6px; font-size: 11.5px; color: var(--ember, #C94A00); font-weight: 600; }
 .report-kind .rk-radio { position: absolute; top: 14px; right: 14px; width: 16px; height: 16px; border-radius: 999px; border: 1.5px solid rgba(13,13,13,.3); }
-.report-kind[aria-pressed="true"] { border-color: #0D0D0D; box-shadow: 0 0 0 1px #0D0D0D; }
+.report-kind[aria-pressed="true"] { border-color: #FF6600; box-shadow: 0 0 0 1px #FF6600; background: #FFF6EF; }
 .report-kind[aria-pressed="true"] .rk-radio { border: 5px solid #FF6600; }
 @media (max-width: 760px) { .report-kinds, .report-grid.even { grid-template-columns: minmax(0, 1fr); } }

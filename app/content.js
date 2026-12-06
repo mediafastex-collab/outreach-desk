@@ -246,12 +246,12 @@ function ContentReport({ posts, all, range, client, data }) {
       </div>
     </section>
     ${posts.length > 0 && html`<section class="panel"><div class="panel-head"><h3>Impressions per post</h3><span class="muted" style="font-size:12.5px">In the order they went out</span></div>
-      <div class="panel-pad"><${Svg} svg=${svgColumns(posts.slice().sort((x, y) => (x.postedOn + (x.postedAt || '')).localeCompare(y.postedOn + (y.postedAt || ''))).map(x => ({ label: fmtShort(x.postedOn), impressions: num((x.metrics || {}).impressions) })), [{ k: 'impressions', color: BRAND.ink }], { h: 200 })} /></div></section>`}
+      <div class="panel-pad"><${Svg} svg=${svgColumns(posts.slice().sort((x, y) => (x.postedOn + (x.postedAt || '')).localeCompare(y.postedOn + (y.postedAt || ''))).map(x => ({ label: fmtShort(x.postedOn), impressions: num((x.metrics || {}).impressions) })), [{ k: 'impressions', color: BRAND.orange }], { h: 200 })} /></div></section>`}
     ${client && byPillar.some(g => g.n) && html`<div class="report-grid">
       <section class="panel"><div class="panel-head"><h3>Content pillar mix</h3></div>
-        <div class="panel-pad"><div class="donut-row"><${Svg} svg=${svgDonut(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.ink })), fmtNum(s.n), 'posts')} /><div dangerouslySetInnerHTML=${{ __html: legendHtml(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.ink }))) }}></div></div></div></section>
+        <div class="panel-pad"><div class="donut-row"><${Svg} svg=${svgDonut(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.orange })), fmtNum(s.n), 'posts')} /><div dangerouslySetInnerHTML=${{ __html: legendHtml(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.orange }))) }}></div></div></div></section>
       <section class="panel"><div class="panel-head"><h3>Post types</h3><span class="muted" style="font-size:12.5px">Posts and engagement rate</span></div>
-        <div class="panel-pad" dangerouslySetInnerHTML=${{ __html: hbarsHtml(byType.map((g, i) => ({ label: g.r.name, v: g.n, color: i === 0 ? BRAND.orange : BRAND.ink, note: g.er != null ? g.er + '% ER' : '' }))) }}></div></section>
+        <div class="panel-pad" dangerouslySetInnerHTML=${{ __html: hbarsHtml(byType.map((g, i) => ({ label: g.r.name, v: g.n, color: i === 0 ? BRAND.orange : BRAND.fill, note: g.er != null ? g.er + '% ER' : '' }))) }}></div></section>
     </div>`}
     ${client && usedTypes.length > 0 && pillars.length > 0 && html`<section class="panel">
       <div class="panel-head"><h3>Pillar × post type</h3><span class="muted" style="font-size:12.5px">Number of posts</span></div>
