@@ -257,9 +257,13 @@ function clientReportHtml(data, clientId, range, kind, notes) {
   }
 
   const css = `
-@page { size: A4; margin: 14mm 12mm 16mm; @bottom-left { content: "${agency} · fastexmedia.com"; font: 9px Inter, sans-serif; color: #63636B; } @bottom-right { content: counter(page) " / " counter(pages); font: 9px Inter, sans-serif; color: #63636B; } }
+@page { size: A4; margin: 12mm 12mm 14mm;
+  @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
+  @bottom-left { content: "${agency} · fastexmedia.com"; font: 9px Inter, sans-serif; color: #63636B; }
+  @bottom-center { content: ""; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 9px Inter, sans-serif; color: #63636B; } }
 * { box-sizing: border-box; }
-html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body, * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 body { margin: 0; background: #E9E6E0; color: #0D0D0D; font: 13px/1.5 Inter, system-ui, sans-serif; }
 .toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 24px; background: #FFFFFF; color: #0D0D0D; border-bottom: 1px solid #E6E3DD; }
 .toolbar .t { font-size: 13px; opacity: .85; } .toolbar .b { display: flex; gap: 8px; }
@@ -279,13 +283,14 @@ h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 
 .notes { margin-top: 10mm; padding: 16px 18px; background: #fff; border: 1px solid #E6E3DD; border-left: 3px solid #FF6600; border-radius: 0 14px 14px 0; }
 .notes-body { margin-top: 8px; font-size: 13.5px; line-height: 1.6; }
 .section { break-before: page; padding-top: 2mm; }
+.cover + .section { break-before: auto; padding-top: 4mm; }
 .sec-head { margin-bottom: 7mm; } .sec-head .num { display: inline-block; margin-right: 10px; color: #0D0D0D; } .sec-head h2 { font-size: 36px; margin-top: 6px; } .lede { color: #63636B; margin: 6px 0 0; font-size: 13px; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
 .kpi { background: #fff; border: 1px solid #E6E3DD; border-radius: 16px; padding: 14px 16px; break-inside: avoid; }
 .kpi.hero { background: #FFF1E6; border-color: #F6C39E; color: #0D0D0D; } .kpi.hero .k { color: #C94A00; } .kpi.hero .s span { color: #63636B; }
 .kpi .k { font-size: 11.5px; color: #63636B; } .kpi .v { font-family: Newsreader, Georgia, serif; font-size: 34px; line-height: 1.1; margin-top: 4px; } .kpi .s { font-size: 11px; margin-top: 4px; min-height: 14px; } .kpi .s span { color: #63636B; }
 .cr-delta { font-weight: 600; font-size: 11px; } .cr-delta.up { color: #1D7A46; } .cr-delta.down { color: #B3261E; } .cr-delta.flat { color: #63636B; }
-.kpi.hero .cr-delta.up { color: #7CD69F; } .kpi.hero .cr-delta.down { color: #FF9A8F; }
+.kpi.hero .cr-delta.up { color: #1D7A46; } .kpi.hero .cr-delta.down { color: #FF9A8F; }
 .card { background: #fff; border: 1px solid #E6E3DD; border-radius: 18px; padding: 14px 16px 16px; margin-bottom: 10px; break-inside: avoid; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; } .card-head h3 { font-size: 19px; } .card-head span { font-size: 10.5px; color: #63636B; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .two .card { margin-bottom: 10px; }
@@ -303,7 +308,7 @@ td { padding: 8px; border-bottom: 1px solid #F1EFEA; } .n { text-align: right; f
 .top-meta { font-size: 10.5px; color: #63636B; } .top p { margin: 4px 0 8px; font-size: 12.5px; line-height: 1.5; } .top-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #63636B; } .top-stats b { color: #0D0D0D; } .top-stats .er { color: #C94A00; font-weight: 600; }
 .top a { font-size: 11px; color: #C94A00; } .empty { color: #63636B; font-size: 12px; margin: 0; }
 .footer { margin-top: 10mm; padding-top: 6mm; border-top: 1px solid #E6E3DD; display: flex; justify-content: space-between; font-size: 10.5px; color: #63636B; }
-@media print { body { background: #FBFAF8; } .toolbar { display: none; } .doc { width: auto; margin: 0; padding: 0; box-shadow: none; } }`;
+@media print { html, body { background: #FFFFFF; } .doc { background: #FFFFFF !important; } .cover-top { padding-bottom: 7mm; } .cover-main { padding: 12mm 0 6mm; } .notes { margin-top: 6mm; } .toolbar { display: none; } .doc { width: auto; margin: 0; padding: 0; box-shadow: none; } }`;
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + escH((client ? client.name + ' · ' : '') + 'LinkedIn report · ' + periodLabel) + '</title>'
     + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&display=swap">'
     + '<style>' + css + '</style></head><body>'
