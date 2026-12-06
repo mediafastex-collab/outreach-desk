@@ -111,13 +111,16 @@ function ReportsView() {
   const replyRows = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1]);
   const funnel = [['Invites sent', a.funnel.invited], ['Accepted', a.funnel.accepted], ['Replied', a.funnel.replied], ['Positive', a.funnel.positive], ['Meeting booked', a.funnel.meeting]];
   const members = Object.entries(a.members).map(([id, m]) => ({ id, name: id === '_' ? 'Not signed' : memberName(data.settings, id) || 'Former teammate', m })).sort((x, y) => (y.m.invites + y.m.messages) - (x.m.invites + x.m.messages));
-  const kpi = (k, v, s) => html`<div class="panel kpi"><span class="k">${k}</span><span class="v">${fmtNum(v)}</span>${s && html`<span class="s">${s}</span>`}</div>`;
+  const pr = prevRange(range);
+  const prev = useMemo(() => pr ? analyze(ps, pr) : null, [ps, f.period, f.from, f.to, TODAY]);
+  const kpi = (k, v, s, key) => html`<${KpiCard} k=${k} v=${fmtNum(v)} sub=${s} delta=${prev && key ? deltaHtml(v, prev.k[key]) : ''} />`;
+  const pipeline = STATUS_ORDER.map(k => ({ label: STATUSES[k].label, v: sc[k] || 0, color: STATUS_COLORS[k] || BRAND.mid })).filter(x => x.v > 0);
   const title = (client ? client.name : (data.settings.agencyName || 'All clients')) + (rl ? ' · ' + listLabel(data, f.clientId, rl) : '');
   return html`<div class="page">
     <header class="page-head">
       <div><p class="eyebrow">${range.label}${range.from && f.period !== 'custom' && f.period !== 'today' ? ' · ' + fmtShort(range.from) + ' to ' + fmtShort(range.to) : ''}</p><h1>Reports</h1>
         <p class="lede">What happened in the period, per client.</p></div>
-      <div class="head-actions"><${HelpButton} view="reports" /><button type="button" class="btn" onClick=${() => copyText(reportText(title, range, a, sc), 'Report')}><${Icon} n="copy" s=${14} />Copy ${client ? 'client' : ''} report</button></div>
+      <div class="head-actions"><${HelpButton} view="reports" /><button type="button" class="btn" onClick=${() => copyText(reportText(title, range, a, sc), 'Report')}><${Icon} n="copy" s=${14} />Copy as text</button><button type="button" class="btn primary" onClick=${() => UI.open('clientReport', { clientId: UI.scope || f.clientId })}><${Icon} n="download" s=${14} />Download client report</button></div>
     </header>
     <div class="toolbar">
       <${PeriodFilter} id="r-period" value=${f} onChange=${v => setF(v)} title="Period the report covers" />
@@ -125,17 +128,20 @@ function ReportsView() {
       <${ClientListSelect} id="r-list" data=${data} clientId=${UI.scope || f.clientId} listId=${rl} onChange=${(c, l) => setF({ clientId: UI.scope || c, listId: l })} />
     </div>
     <div class="kpis">
-      ${kpi('Invites sent', a.k.invites, a.funnel.invited ? fmtPct(a.acceptRate) + ' accepted so far' : 'No invites in this period')}
-      ${kpi('New connections', a.k.accepted, null)}
-      ${kpi('Messages sent', a.k.messages, a.k.touches ? plural(a.k.touches, 'other touch', 'other touches') : null)}
-      ${kpi('Replies', a.k.replies, a.msgCohort ? fmtPct(a.replyRate) + ' reply rate' : null)}
-      ${kpi('Meetings booked', a.k.meetings, a.k.positive ? plural(a.k.positive, 'positive reply', 'positive replies') : null)}
+      ${kpi('Invites sent', a.k.invites, a.funnel.invited ? fmtPct(a.acceptRate) + ' accepted so far' : 'No invites in this period', 'invites')}
+      ${kpi('New connections', a.k.accepted, null, 'accepted')}
+      ${kpi('Messages sent', a.k.messages, a.k.touches ? plural(a.k.touches, 'other touch', 'other touches') : null, 'messages')}
+      ${kpi('Replies', a.k.replies, a.msgCohort ? fmtPct(a.replyRate) + ' reply rate' : null, 'replies')}
+      ${kpi('Meetings booked', a.k.meetings, a.k.positive ? plural(a.k.positive, 'positive reply', 'positive replies') : null, 'meetings')}
     </div>
     <div class="report-grid">
       <${ActivityChart} series=${series} />
-      <${HBars} title="Funnel" note="People invited in this period" rows=${funnel.filter(x => funnel[0][1] > 0)} color="var(--accent)" empty="No invites were sent in this period." />
+      <section class="panel"><div class="panel-head"><h3>Conversion funnel</h3><span class="muted" style="font-size:12px">People invited in this period</span></div>
+        <div class="panel-pad">${funnel[0][1] > 0 ? html`<${Svg} svg=${svgFunnel(funnel.map(([label, v]) => ({ label, v })))} />` : html`<p class="muted">No invites were sent in this period.</p>`}</div></section>
     </div>
-    <div class="report-grid">
+    <div class="report-grid even">
+      <section class="panel"><div class="panel-head"><h3>Pipeline today</h3><span class="muted" style="font-size:12px">All prospects, by stage</span></div>
+        <div class="panel-pad">${pipeline.length ? html`<div class="donut-row"><${Svg} svg=${svgDonut(pipeline, fmtNum(ps.length), 'prospects')} /><div dangerouslySetInnerHTML=${{ __html: legendHtml(pipeline) }}></div></div>` : html`<p class="muted">No prospects yet.</p>`}</div></section>
       <${HBars} title="Which step got the reply" rows=${replyRows} color="var(--series-reply)" empty="No replies in this period yet." note="Last step sent before they replied" />
       <section class="panel">
         <div class="panel-head"><h3>Team activity</h3></div>

@@ -234,7 +234,7 @@ function ContentReport({ posts, all, range, client, data }) {
     <section class="panel">
       <div class="panel-head"><h3>Summary</h3><div class="btn-row">
         <button type="button" class="btn sm" onClick=${() => copyText(contentReportText(title, s, prev, byPillar, byType, top, data), 'Report')}><${Icon} n="copy" s=${13} />Copy report</button>
-        <button type="button" class="btn sm" onClick=${() => window.print()}><${Icon} n="download" s=${13} />Print / PDF</button></div></div>
+        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '' })}><${Icon} n="download" s=${13} />Download client report</button></div></div>
       <div class="panel-pad">
         <ul class="tips">
           <li><strong>${plural(s.n, 'post')}</strong> went out${prev ? ' (' + delta(s.n, prev.n) + ' vs the period before)' : ''}, reaching <strong>${fmtNum(s.imp)}</strong> impressions with <strong>${fmtNum(s.eng)}</strong> engagements${s.er != null ? ' (' + s.er + '% engagement rate' + (prev && prev.er != null ? ', ' + delta(s.er, prev.er) + ' pts' : '') + ')' : ''}.</li>
@@ -245,6 +245,14 @@ function ContentReport({ posts, all, range, client, data }) {
         </ul>
       </div>
     </section>
+    ${posts.length > 0 && html`<section class="panel"><div class="panel-head"><h3>Impressions per post</h3><span class="muted" style="font-size:12.5px">In the order they went out</span></div>
+      <div class="panel-pad"><${Svg} svg=${svgColumns(posts.slice().sort((x, y) => (x.postedOn + (x.postedAt || '')).localeCompare(y.postedOn + (y.postedAt || ''))).map(x => ({ label: fmtShort(x.postedOn), impressions: num((x.metrics || {}).impressions) })), [{ k: 'impressions', color: BRAND.ink }], { h: 200 })} /></div></section>`}
+    ${client && byPillar.some(g => g.n) && html`<div class="report-grid">
+      <section class="panel"><div class="panel-head"><h3>Content pillar mix</h3></div>
+        <div class="panel-pad"><div class="donut-row"><${Svg} svg=${svgDonut(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.ink })), fmtNum(s.n), 'posts')} /><div dangerouslySetInnerHTML=${{ __html: legendHtml(byPillar.filter(g => g.n).map(g => ({ label: g.r.name, v: g.n, color: g.r.color || BRAND.ink }))) }}></div></div></div></section>
+      <section class="panel"><div class="panel-head"><h3>Post types</h3><span class="muted" style="font-size:12.5px">Posts and engagement rate</span></div>
+        <div class="panel-pad" dangerouslySetInnerHTML=${{ __html: hbarsHtml(byType.map((g, i) => ({ label: g.r.name, v: g.n, color: i === 0 ? BRAND.orange : BRAND.ink, note: g.er != null ? g.er + '% ER' : '' }))) }}></div></section>
+    </div>`}
     ${client && usedTypes.length > 0 && pillars.length > 0 && html`<section class="panel">
       <div class="panel-head"><h3>Pillar × post type</h3><span class="muted" style="font-size:12.5px">Number of posts</span></div>
       <div class="table-wrap"><table class="data">
