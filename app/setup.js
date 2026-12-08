@@ -712,7 +712,7 @@ async function loadUsers() {
   bump();
 }
 function accessText(u, data) {
-  if (u.role === 'admin' || !u.clients) return 'All clients';
+  if (u.role === 'admin' || (!u.clients && u.role !== 'client')) return 'All clients';
   const names = u.clients.map(id => (data.clients[id] || {}).name).filter(Boolean);
   return names.length ? names.join(', ') : 'No clients';
 }
@@ -740,7 +740,7 @@ function UsersPanel() {
           <div class="user-main">
             <div><strong>${u.name}</strong>${Store.user && u.id === Store.user.id && html` <span class="muted">(you)</span>`} <span class="muted">${u.email}</span></div>
             <div class="task-meta">
-              <span class=${'pill ' + (u.role === 'admin' ? 'tone-accent' : u.role === 'viewer' ? 'tone-muted' : 'tone-info')}>${ROLE_INFO[u.role].label}</span>
+              <span class=${'pill ' + (u.role === 'admin' ? 'tone-accent' : u.role === 'viewer' || u.role === 'client' ? 'tone-muted' : 'tone-info')}>${ROLE_INFO[u.role].label}</span>
               <span class="muted" style="font-size:12.5px">${accessText(u, data)}</span>
               ${!u.active && html`<span class="pill tone-overdue">Turned off</span>`}
               ${u.mustChange && u.active && html`<span class="pill tone-today">Temporary password</span>`}
@@ -778,15 +778,16 @@ function UserModal({ u }) {
   const save = async e => {
     e.preventDefault();
     if (!v.name.trim() || !v.email.trim()) { setErr('Enter a name and email.'); return; }
+    if (v.role === 'client' && !v.clients.length) { setErr('Pick at least one client this person can see.'); return; }
     if (!editing && v.password.length < 8) { setErr('The temporary password needs at least 8 characters.'); return; }
     setBusy(true); setErr('');
     let memberId = v.memberId;
     if (memberId === '__new') {
       const existing = team.find(m => m.name.toLowerCase() === v.name.trim().toLowerCase());
-      const m = existing || await addPerson(v.name.trim(), v.role === 'viewer' ? ['manager'] : ['manager', 'operator']);
+      const m = existing || await addPerson(v.name.trim(), v.role === 'viewer' || v.role === 'client' ? ['manager'] : ['manager', 'operator']);
       memberId = m ? m.id : '';
     }
-    const body = { name: v.name.trim(), email: v.email.trim(), role: v.role, clients: v.role === 'admin' || v.all ? null : v.clients, memberId: memberId || null };
+    const body = { name: v.name.trim(), email: v.email.trim(), role: v.role, clients: v.role === 'admin' ? null : v.role === 'client' ? v.clients : v.all ? null : v.clients, memberId: v.role === 'client' ? null : (memberId || null) };
     if (!editing) body.password = v.password;
     const r = editing ? await api('PUT', 'users/' + u.id, body) : await api('POST', 'users', body);
     setBusy(false);
@@ -808,20 +809,20 @@ function UserModal({ u }) {
         <div class="role-grid">${Object.keys(ROLE_INFO).map(k => html`<button type="button" key=${k} class="choice role-choice" aria-pressed=${v.role === k ? 'true' : 'false'} disabled=${self && k !== 'admin'} onClick=${() => set('role', k)}>
           <strong>${ROLE_INFO[k].label}</strong><span>${ROLE_INFO[k].desc}</span></button>`)}</div>
         ${self && html`<span class="hint">You can't change your own role.</span>`}</div>
-      ${v.role !== 'admin' && html`<div class="field"><span>Client access</span>
-        <div class="seg" role="group" aria-label="Client access">
+      ${v.role !== 'admin' && html`<div class="field"><span>Client access${v.role === 'client' ? html` <span class="hint">only these accounts are shared with them</span>` : ''}</span>
+        ${v.role !== 'client' && html`<div class="seg" role="group" aria-label="Client access">
           <button type="button" aria-pressed=${v.all ? 'true' : 'false'} onClick=${() => set('all', true)}>All clients</button>
           <button type="button" aria-pressed=${!v.all ? 'true' : 'false'} onClick=${() => set('all', false)}>Only selected clients</button>
-        </div>
-        ${!v.all && html`<div class="client-checks">${clients.map(c => html`<label class="check" key=${c.id}><input type="checkbox" checked=${v.clients.indexOf(c.id) !== -1} onChange=${() => toggleClient(c.id)} /><${ClientChip} client=${c} /></label>`)}</div>
+        </div>`}
+        ${(!v.all || v.role === 'client') && html`<div class="client-checks">${clients.map(c => html`<label class="check" key=${c.id}><input type="checkbox" checked=${v.clients.indexOf(c.id) !== -1} onChange=${() => toggleClient(c.id)} /><${ClientChip} client=${c} /></label>`)}</div>
           <span class="hint">They won't see other clients at all: not on Today, Prospects, Activity or Reports.</span>`}
       </div>`}
-      <label class="field"><span>Team member <span class="hint">their name on activity and account assignments</span></span>
+      ${v.role !== 'client' && html`<label class="field"><span>Team member <span class="hint">their name on activity and account assignments</span></span>
         <select id="u-member" class="select" value=${v.memberId} onChange=${e => set('memberId', e.target.value)}>
           <option value="__new" selected=${v.memberId === '__new'}>Create "${v.name.trim() || 'their name'}" in the team list</option>
           <option value="" selected=${v.memberId === ''}>Not linked</option>
           ${team.map(m => html`<option key=${m.id} value=${m.id} selected=${v.memberId === m.id}>${m.name}</option>`)}
-        </select></label>
+        </select></label>`}
       ${!editing && html`<label class="field"><span>Temporary password <span class="hint">they choose their own at first sign-in</span></span>
         <div class="team-row"><input id="u-password" class="input mono" value=${v.password} onInput=${e => set('password', e.target.value)} />
           <button type="button" class="btn" onClick=${() => set('password', tempPassword())}>New</button></div></label>`}

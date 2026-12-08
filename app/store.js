@@ -471,7 +471,7 @@ function connectServer(user) {
   if (Store.real) Store.real.stop();
   Store.mode = 'server';
   Store.user = user;
-  Store.readOnly = user.role === 'viewer';
+  Store.readOnly = user.role === 'viewer' || user.role === 'client';
   Store.decided = false;
   pref('workspaceKey', null);
   pref('forceLocal', null);

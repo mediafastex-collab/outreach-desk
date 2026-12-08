@@ -285,7 +285,7 @@ function Banners() {
   }
   if (VIEWS.indexOf(UI.view) !== -1 && Object.keys(currentData().clients).length) out.push(html`<${PageHint} key=${'hint-' + UI.view} view=${UI.view} />`);
   if (Store.readOnly && !Store.demoOn) {
-    out.push(html`<div class="banner ro" key="ro"><${Icon} n="info" /><p><strong>View only.</strong> ${Store.user ? 'Your role is Viewer. Ask an admin if you need to log activity.' : 'Ask the owner for edit access to log activity here.'}</p></div>`);
+    out.push(html`<div class="banner ro" key="ro"><${Icon} n="info" /><p><strong>View only.</strong> ${Store.user ? (Store.user.role === 'client' ? 'You can see everything for your account, but changes are made by the Fastex Media team.' : 'Your role is Viewer. Ask an admin if you need to log activity.') : 'Ask the owner for edit access to log activity here.'}</p></div>`);
   }
   if (!out.length) return null;
   return html`<div class="banners">${out}</div>`;

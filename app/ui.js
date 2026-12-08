@@ -210,15 +210,16 @@ const ROLE_INFO = {
   manager: { label: 'Manager', desc: 'Clients, sequences, lists, imports and deleting prospects.' },
   member: { label: 'Member', desc: 'Works Today and Focus run, adds and edits prospects, logs activity. Can\'t delete.' },
   viewer: { label: 'Viewer', desc: 'Read only: sees prospects, activity and reports.' },
+  client: { label: 'Client', desc: 'For your client: sees the full dashboard for only the clients you share with them. Can\'t change anything.' },
 };
-const ROLE_RANK = { viewer: 0, member: 1, manager: 2, admin: 3 };
+const ROLE_RANK = { client: 0, viewer: 0, member: 1, manager: 2, admin: 3 };
 /* What the signed-in user may do. Without sign-in (local development) everything is allowed. */
 function can(perm, clientId) {
   const u = Store.user;
   if (!u) return true;
   const rank = ROLE_RANK[u.role] || 0;
-  const allClients = u.role === 'admin' || !u.clients;
-  const hasClient = !clientId || allClients || u.clients.indexOf(clientId) !== -1;
+  const allClients = u.role === 'admin' || (!u.clients && u.role !== 'client');
+  const hasClient = !clientId || allClients || (u.clients || []).indexOf(clientId) !== -1;
   switch (perm) {
     case 'users': case 'settings': return u.role === 'admin';
     case 'newClient': return rank >= 2 && allClients;
@@ -440,7 +441,7 @@ function ConfirmModal({ title, body, confirmLabel, cancelLabel, danger, typed, o
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const ok = !typed || val.trim().toUpperCase() === typed.toUpperCase();
-  const go = async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); UI.close(); } };
+  const go = async () => { const mine = UI.modal; setBusy(true); try { await onConfirm(); } finally { setBusy(false); if (UI.modal === mine) UI.close(); } };
   return html`<${Modal} title=${title} size="narrow" foot=${html`
       <button type="button" class="btn" onClick=${() => UI.close()}>${cancelLabel || 'Cancel'}</button>
       <button type="button" class=${'btn ' + (danger ? 'danger solid' : 'primary')} disabled=${!ok || busy} onClick=${go}>${busy ? 'Working…' : confirmLabel || 'Confirm'}</button>`}>

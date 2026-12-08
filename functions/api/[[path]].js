@@ -18,7 +18,7 @@
      DELETE /api/doc?path=<path>              → delete one document
      POST   /api/batch                        → { puts: [{path, data}], dels: [path] } up to 100 at once
 
-   Roles: admin (everything, users, settings) · manager (clients, sequences, deleting prospects)
+   Roles: admin (everything, users, settings) · manager (clients, sequences, deleting prospects) · client (read only, only the clients picked for it)
           · member (work prospects: add, edit, log activity) · viewer (read only).
    A user's "clients" is null for all clients, or a list of client ids they may see and change.
 
@@ -30,8 +30,8 @@ const MAX_DOC = 262144;
 const PAGE = 2000;
 const SESSION_DAYS = 30;
 const COOKIE = 'od_session';
-const ROLES = ['admin', 'manager', 'member', 'viewer'];
-const RANK = { viewer: 0, member: 1, manager: 2, admin: 3 };
+const ROLES = ['admin', 'manager', 'member', 'viewer', 'client'];
+const RANK = { client: 0, viewer: 0, member: 1, manager: 2, admin: 3 };
 const PBKDF2_ITER = 100000;
 const MAX_FAILS = 8, MAX_FAILS_IP = 40, FAIL_WINDOW = 15 * 60 * 1000;  // per email / per internet connection (offices share one)
 let ready = false;
@@ -127,13 +127,14 @@ async function countAdmins(db, exceptId) {
 
 /* ---------- permissions ---------- */
 function clientOfPath(path) { const m = /^clients\/([^/]+)/.exec(path); return m ? m[1] : null; }
-function hasClient(u, cid) { const list = parseClients(u.clients); return u.role === 'admin' || list === null || list.indexOf(cid) !== -1; }
-function allClients(u) { return u.role === 'admin' || parseClients(u.clients) === null; }
+/* A Client login only ever sees the clients picked for it; with none picked it sees none. */
+function hasClient(u, cid) { const list = parseClients(u.clients); return u.role === 'admin' || (list === null ? u.role !== 'client' : list.indexOf(cid) !== -1); }
+function allClients(u) { return u.role === 'admin' || (parseClients(u.clients) === null && u.role !== 'client'); }
 function canRead(u, path, data) {
   if (allClients(u)) return true;
   const cid = clientOfPath(path);
   if (cid) return hasClient(u, cid);
-  if (path.startsWith('sequences/')) return !data || !data.clientId || hasClient(u, data.clientId);
+  if (path.startsWith('sequences/')) return !data || (!data.clientId ? u.role !== 'client' : hasClient(u, data.clientId));
   return true;
 }
 /* op: 'put' | 'del'; oldData / newData for sequences (their client lives inside the document). */
@@ -328,7 +329,7 @@ export async function onRequest(context) {
     }
     return json({ now: Date.now(), more: rows.length === PAGE, top: rows.length ? rows[rows.length - 1].updated_at : since, docs });
   }
-  if (me.role === 'viewer') return json({ error: 'forbidden' }, 403);
+  if (me.role === 'viewer' || me.role === 'client') return json({ error: 'forbidden' }, 403);
 
   if (route === 'doc') {
     const path = url.searchParams.get('path') || '';
