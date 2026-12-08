@@ -119,11 +119,11 @@ function KpiCard({ k, v, sub, delta }) {
 
 /* ---------- the downloadable client report ---------- */
 UI.reportPrefs = { kind: 'both', notes: '' };
-function ClientReportModal({ clientId: c0 }) {
+function ClientReportModal({ clientId: c0, period: p0 }) {
   const data = rawData();
   const clients = Object.values(data.clients).filter(c => c.status !== 'archived').sort((a, b) => byText(a.name, b.name));
   const [cid, setCid] = useState(c0 || UI.scope || (clients[0] || {}).id || '');
-  const [period, setPeriod] = useState({ period: 'month', from: '', to: '' });
+  const [period, setPeriod] = useState(() => p0 && p0.period && p0.period !== 'today' ? { period: p0.period, from: p0.from || '', to: p0.to || '' } : { period: 'month', from: '', to: '' });
   const [kind, setKind] = useState(UI.reportPrefs.kind);
   const [notes, setNotes] = useState(UI.reportPrefs.notes);
   const [err, setErr] = useState('');
@@ -161,6 +161,7 @@ function ClientReportModal({ clientId: c0 }) {
         <div class="field"><span>Period</span>
           <select id="cr-period" class="select" value=${period.period} onChange=${e => setPeriod({ period: e.target.value, from: period.from || addDays(TODAY, -29), to: period.to || TODAY })}>
             ${PERIOD_OPTIONS.filter(o => o[0] !== 'today').map(([k, l]) => html`<option key=${k} value=${k} selected=${period.period === k}>${l.replace('…', '')}</option>`)}</select>
+          <span class="hint">${range.from ? fmtShort(range.from) + ' – ' + fmtShort(range.to) + ' ' + range.to.slice(0, 4) : 'Everything up to today'}</span>
           ${period.period === 'custom' && html`<div class="team-row" style="margin-top:6px"><input class="input sm" type="date" aria-label="From" value=${period.from} onInput=${e => setPeriod(Object.assign({}, period, { from: e.target.value }))} /><span class="muted">to</span><input class="input sm" type="date" aria-label="To" value=${period.to} onInput=${e => setPeriod(Object.assign({}, period, { to: e.target.value }))} /></div>`}
         </div>
       </div>

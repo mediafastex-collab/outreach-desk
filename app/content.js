@@ -234,7 +234,7 @@ function ContentReport({ posts, all, range, client, data }) {
     <section class="panel">
       <div class="panel-head"><h3>Summary</h3><div class="btn-row">
         <button type="button" class="btn sm" onClick=${() => copyText(contentReportText(title, s, prev, byPillar, byType, top, data), 'Report')}><${Icon} n="copy" s=${13} />Copy report</button>
-        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '' })}><${Icon} n="download" s=${13} />Download report</button></div></div>
+        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '', period: f })}><${Icon} n="download" s=${13} />Download report</button></div></div>
       <div class="panel-pad">
         <ul class="tips">
           <li><strong>${plural(s.n, 'post')}</strong> went out${prev ? ' (' + delta(s.n, prev.n) + ' vs the period before)' : ''}, reaching <strong>${fmtNum(s.imp)}</strong> impressions with <strong>${fmtNum(s.eng)}</strong> engagements${s.er != null ? ' (' + s.er + '% engagement rate' + (prev && prev.er != null ? ', ' + delta(s.er, prev.er) + ' pts' : '') + ')' : ''}.</li>
