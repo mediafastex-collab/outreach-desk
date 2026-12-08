@@ -1070,3 +1070,4 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 .report-kind[aria-pressed="true"] { border-color: #FF6600; box-shadow: 0 0 0 1px #FF6600; background: #FFF6EF; }
 .report-kind[aria-pressed="true"] .rk-radio { border: 5px solid #FF6600; }
 @media (max-width: 760px) { .report-kinds, .report-grid.even { grid-template-columns: minmax(0, 1fr); } }
+.msg-read { white-space: pre-wrap; font-size: 14px; line-height: 1.6; background: var(--sunken, #F6F4F0); border: 1px solid var(--line, #E6E3DD); border-radius: 12px; padding: 12px 14px; }

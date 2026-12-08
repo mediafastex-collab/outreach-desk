@@ -221,7 +221,7 @@ function delayWords(seq, i) {
   return ['Wait', 'days after the step before'];
 }
 
-function FlowStep({ seq, i, open, onToggle, onChange, onMove, onRemove, taRef, inUse, day }) {
+function FlowStep({ seq, i, open, onToggle, onChange, onMove, onRemove, taRef, inUse, day, ro }) {
   const st = seq.steps[i];
   const t = STEP_TYPES[st.type] || STEP_TYPES.task;
   const set = (k, v) => onChange(Object.assign({}, st, { [k]: v }));
@@ -251,9 +251,16 @@ function FlowStep({ seq, i, open, onToggle, onChange, onMove, onRemove, taRef, i
           ${!open && html`<span class="flow-preview">${preview ? preview.slice(0, 110) + (preview.length > 110 ? '…' : '') : t.verb + '.'}</span>`}
         </span>
         ${inUse > 0 && html`<span class="pill tone-info" title="People currently waiting on this step">${inUse} here</span>`}
-        <span class="flow-edit">${open ? 'Close' : 'Edit'}<${Icon} n=${open ? 'chevDown' : 'chevRight'} s=${14} /></span>
+        <span class="flow-edit">${open ? 'Close' : ro ? 'Read' : 'Edit'}<${Icon} n=${open ? 'chevDown' : 'chevRight'} s=${14} /></span>
       </button>
-      ${open && html`<div class="flow-body">
+      ${open && ro && html`<div class="flow-body stack">
+        ${st.time && html`<p class="muted" style="font-size:12.5px">Sent at ${st.time}</p>`}
+        ${hasText ? html`<div class="field"><span>${String(st.templateB || '').trim() && st.type !== 'connect' ? 'Variant A' : t.text}</span>
+          <div class="msg-read">${String(st.template || '').trim() || (st.type === 'connect' ? 'No note: the request goes out without a message.' : '–')}</div></div>` : html`<p class="soft">${t.verb}.</p>`}
+        ${hasText && st.type !== 'connect' && String(st.templateB || '').trim() && html`<div class="field"><span>Variant B <span class="hint">goes out on even dates, Variant A on odd dates</span></span>
+          <div class="msg-read">${st.templateB}</div></div>`}
+      </div>`}
+      ${open && !ro && html`<div class="flow-body">
         <div class="field"><span>What happens</span>
           <div class="choice-grid">${STEP_CHOICES.map(k => html`<button type="button" key=${k} class="choice" aria-pressed=${st.type === k ? 'true' : 'false'} disabled=${k === 'connect' && otherConnect}
             title=${k === 'connect' && otherConnect ? 'A sequence has only one connection request' : ''} onClick=${() => set('type', k)}><${Icon} n=${STEP_TYPES[k].icon} s=${15} />${STEP_TYPES[k].name}</button>`)}</div></div>
@@ -360,12 +367,33 @@ function SequenceEditor({ seq, data }) {
     if (await W.saveSequence(Object.assign({}, seq, { archived: !seq.archived, updatedAt: nowTs() }))) UI.toast(seq.archived ? 'Sequence restored.' : 'Sequence archived. People already in it keep going.');
   };
   const del = () => UI.open('confirm', { title: 'Delete ' + seq.name + '?', danger: true, confirmLabel: 'Delete', body: 'Nobody uses this sequence, so it is safe to delete.', onConfirm: async () => { if (await W.deleteSequence(seq)) { UI.set({ seqSelected: null }); UI.toast('Sequence deleted.'); } } });
-  if (!can('sequences', seq.clientId || null)) {
-    return html`<div class="stack-lg"><div class="note-box"><${Icon} n="lock" s=${14} /> View only. Your role can't change sequences; ask a manager or admin.</div>
-      <fieldset class="readonly-set" disabled>${editorBody()}</fieldset></div>`;
-  }
+  const ro = !can('sequences', seq.clientId || null);
   return editorBody();
   function editorBody() {
+  if (ro) return html`<div class="stack-lg">
+    <div class="panel panel-pad stack">
+      <h3 style="font-size:20px">${d.name}</h3>
+      ${d.description && html`<p class="soft">${d.description}</p>`}
+      <div class="seq-summary">
+        <div><span class="k">Steps</span><span class="v">${d.steps.length}</span></div>
+        <div><span class="k">Messages</span><span class="v">${d.steps.filter(x => groupOf(x.type) === 'message').length}</span></div>
+        <div><span class="k">${lastAccept ? 'From acceptance to last step' : 'Total length'}</span><span class="v">${lastAccept ? daysWord(lastAccept.day) : lastPlain ? daysWord(lastPlain.day) : '–'}</span></div>
+        <div><span class="k">In progress now</span><span class="v">${openUsers.length}</span></div>
+      </div>
+      ${seq.clientId && listsOf(data, seq.clientId).some(l => l.sequenceId === seq.id) && html`<p class="muted" style="font-size:12.5px"><${Icon} n="list" s=${13} /> Used by: ${listsOf(data, seq.clientId).filter(l => l.sequenceId === seq.id).map(l => l.name).join(', ')}</p>`}
+    </div>
+    <section class="panel panel-pad stack">
+      <div class="flow-head-row"><h3 style="font-size:15px;font-weight:600">The steps</h3><span class="muted" style="font-size:12.5px">Click a step to read the full message.${lastAccept ? ' *Days marked with a star count from acceptance.' : ''}</span></div>
+      <ol class="flow">
+        ${d.steps.map((st, i) => html`
+          <${FlowStep} key=${st.id} seq=${d} i=${i} ro=${true} open=${openId === st.id || openId === '__all'} onToggle=${() => setOpenId(openId === st.id ? null : st.id)} inUse=${waitingAt(st.id)} day=${dayOf(i)} />
+          ${st.type === 'connect' && i < d.steps.length - 1 && html`<li class="flow-gate" key=${st.id + ':g'}><span class="flow-node gate"><${Icon} n="pause" s=${13} /></span>
+            <div><strong>Pause until they accept.</strong> <span class="muted">The messages below start once the connection is accepted.</span></div></li>`}
+        `)}
+      </ol>
+      <div class="btn-row"><button type="button" class="btn sm" onClick=${() => setOpenId(openId === '__all' ? null : '__all')}>${openId === '__all' ? 'Collapse all' : 'Expand all'}</button></div>
+    </section>
+  </div>`;
   const usedBy = Object.values(data.clients).flatMap(c => (c.lists || []).filter(l => l.sequenceId === seq.id).map(l => c.name + ' · ' + l.name));
   return html`<div class="stack-lg">
     <div class="panel panel-pad stack">
