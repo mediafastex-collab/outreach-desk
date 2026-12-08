@@ -42,7 +42,7 @@ function ActivityView() {
     <header class="page-head">
       <div><p class="eyebrow">${f.period === 'today' ? fmtLong(TODAY) : range.label}</p><h1>Activity</h1>
         <p class="lede">Everything the team logged, with date, time and who did it.</p></div>
-      <div class="head-actions"><${HelpButton} view="activity" /><button type="button" class="btn" disabled=${!shown.length} onClick=${exportCSV}><${Icon} n="download" s=${14} />Export CSV</button></div>
+      <div class="head-actions"><${HelpButton} view="activity" />${!isClientUser() && html`<button type="button" class="btn" disabled=${!shown.length} onClick=${exportCSV}><${Icon} n="download" s=${14} />Export CSV</button>`}</div>
     </header>
     <div class="toolbar">
       <${SearchBox} id="act-search" value=${f.q} placeholder="Search name or company…" onInput=${v => setF({ q: v })} />

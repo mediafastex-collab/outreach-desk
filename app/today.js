@@ -144,7 +144,7 @@ function AccountGroup({ a, tasks }) {
         <span class="num">${plural(u.messagesToday, 'message')} today</span>
       </div>
       ${cooldownLeft(a.key) > 0 && html`<${Countdown} secs=${cooldownLeft(a.key)} total=${cooldownTotal(a.key)} />`}
-      <button type="button" class="btn sm run-cta-sm" onClick=${() => UI.open('run', { key: a.key })}><${Icon} n="zap" s=${14} />Focus run${UI.todayFilter.listId && UI.todayFilter.clientId === a.client.id ? ' · ' + listLabel(data, a.client.id, UI.todayFilter.listId) : ''}</button>
+      ${!isClientUser() && html`<button type="button" class="btn sm run-cta-sm" onClick=${() => UI.open('run', { key: a.key })}><${Icon} n="zap" s=${14} />Focus run${UI.todayFilter.listId && UI.todayFilter.clientId === a.client.id ? ' · ' + listLabel(data, a.client.id, UI.todayFilter.listId) : ''}</button>`}
     </header>
     ${!UI.todayFilter.listId && listChips.length > 0 && (a.client.lists || []).length > 1 && html`<div class="acct-lists" role="group" aria-label="Work one list">
       <span class="label"><${Icon} n="list" s=${13} />Lists</span>
@@ -402,7 +402,7 @@ function TodayView() {
       <div class="head-actions">
         <${HelpButton} view="today" />
         <button type="button" class="btn" onClick=${() => copyText(planText(board, data), "Today's plan")}><${Icon} n="copy" s=${14} />Copy plan</button>
-        <button type="button" class="btn run-cta" disabled=${todo === 0} onClick=${() => UI.open('run', { key: '' })}><${Icon} n="zap" s=${15} />Start Focus run</button>
+        ${!isClientUser() && html`<button type="button" class="btn run-cta" disabled=${todo === 0} onClick=${() => UI.open('run', { key: '' })}><${Icon} n="zap" s=${15} />Start Focus run</button>`}
       </div>
     </header>
 

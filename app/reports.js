@@ -120,7 +120,7 @@ function ReportsView() {
     <header class="page-head">
       <div><p class="eyebrow">${range.label}${range.from && f.period !== 'custom' && f.period !== 'today' ? ' · ' + fmtShort(range.from) + ' to ' + fmtShort(range.to) : ''}</p><h1>Reports</h1>
         <p class="lede">What happened in the period, per client.</p></div>
-      <div class="head-actions"><${HelpButton} view="reports" /><button type="button" class="btn" onClick=${() => copyText(reportText(title, range, a, sc), 'Report')}><${Icon} n="copy" s=${14} />Copy as text</button><button type="button" class="btn primary" onClick=${() => UI.open('clientReport', { clientId: UI.scope || f.clientId })}><${Icon} n="download" s=${14} />Download client report</button></div>
+      <div class="head-actions"><${HelpButton} view="reports" /><button type="button" class="btn" onClick=${() => copyText(reportText(title, range, a, sc), 'Report')}><${Icon} n="copy" s=${14} />Copy as text</button><button type="button" class="btn primary" onClick=${() => UI.open('clientReport', { clientId: UI.scope || f.clientId })}><${Icon} n="download" s=${14} />Download report</button></div>
     </header>
     <div class="toolbar">
       <${PeriodFilter} id="r-period" value=${f} onChange=${v => setF(v)} title="Period the report covers" />

@@ -1014,10 +1014,10 @@ function SettingsView() {
           <div class="panel-head"><h3>Data</h3><span class="mono muted">${fmtNum(docCount)} records</span></div>
           <div class="panel-pad stack">
             <p class="soft" style="font-size:13px">${storage}</p>
-            <div class="btn-row">
+            ${!isClientUser() && html`<div class="btn-row">
               <button type="button" class="btn" onClick=${() => saveFile('outreach-backup-' + TODAY + '.json', backupJSON(rawData()))}><${Icon} n="download" s=${14} />Export backup (JSON)</button>
               <button type="button" class="btn" disabled=${!data.prospects.length} onClick=${() => saveFile('prospects-' + TODAY + '.csv', prospectsCSV(data.prospects.map(p => ({ p, next: nextAction(p, data, TODAY) })), data))}><${Icon} n="download" s=${14} />Export prospects (CSV)</button>
-            </div>
+            </div>`}
             ${isAdmin && html`<label class="field"><span>Import a backup or prepared file <span class="hint">you see a preview before anything is saved</span></span>
               <input id="set-restore" type="file" accept=".json,application/json" class="input" onChange=${onRestore} /></label>`}
             ${Store.mode === 'cloud' && html`<p class="muted" style="font-size:12.5px">Shared storage holds up to about 25,000 records.</p>`}

@@ -127,7 +127,7 @@ function ProspectsView() {
       </div>
       <div class="head-actions">
         <${HelpButton} view="prospects" />
-        <button type="button" class="btn" disabled=${!rows.length} onClick=${() => saveFile('prospects-' + TODAY + '.csv', prospectsCSV(rows, data))}><${Icon} n="download" s=${14} />Export CSV</button>
+        ${!isClientUser() && html`<button type="button" class="btn" disabled=${!rows.length} onClick=${() => saveFile('prospects-' + TODAY + '.csv', prospectsCSV(rows, data))}><${Icon} n="download" s=${14} />Export CSV</button>`}
         ${can('write') && html`<button type="button" class="btn" disabled=${noClients} onClick=${() => UI.open('bulk', { clientId: f.clientId })}><${Icon} n="upload" s=${14} />Add in bulk</button>
         <button type="button" class="btn primary" disabled=${noClients} onClick=${() => UI.open('addProspect', { clientId: f.clientId })}><${Icon} n="plus" s=${14} />Add prospect</button>`}
       </div>

@@ -150,7 +150,7 @@ function ClientReportModal({ clientId: c0 }) {
   const kinds = [['outreach', 'Outreach report', 'Invites, acceptances, messages, replies, meetings and pipeline.', nP + ' prospects'],
     ['content', 'Personal branding report', 'Posts by pillar and type, impressions, engagement and top posts.', nC + ' posts in this period'],
     ['both', 'Both in one report', 'Outreach and personal branding, one after the other.', '']];
-  return html`<${Modal} title="Download client report" sub="A branded PDF with the Fastex Media logo, ready to send to the client." foot=${html`
+  return html`<${Modal} title="Download report" sub="A branded PDF with the Fastex Media logo, ready to send to the client." foot=${html`
       <button type="button" class="btn" onClick=${() => UI.close()}>Cancel</button>
       <button type="button" class="btn primary" onClick=${open}><${Icon} n="download" s=${14} />Create report</button>`}>
     <div class="stack">

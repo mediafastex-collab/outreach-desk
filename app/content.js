@@ -95,7 +95,7 @@ function ContentView() {
       <div><p class="eyebrow">${client ? client.name : 'All clients'} · ${range.label}</p><h1>LinkedIn content</h1>
         <p class="lede">Every post that goes out: pillar, type, date and time, link and engagement.</p></div>
       <div class="head-actions">
-        <button type="button" class="btn" disabled=${!posts.length} onClick=${() => saveFile('linkedin-posts-' + TODAY + '.csv', postsCSV(posts, data))}><${Icon} n="download" s=${14} />Export CSV</button>
+        ${!isClientUser() && html`<button type="button" class="btn" disabled=${!posts.length} onClick=${() => saveFile('linkedin-posts-' + TODAY + '.csv', postsCSV(posts, data))}><${Icon} n="download" s=${14} />Export CSV</button>`}
         ${canSetup && html`<button type="button" class="btn" onClick=${() => UI.open('contentSetup', { clientId: cid })}><${Icon} n="list" s=${14} />Pillars & post types</button>`}
         ${canAdd && html`<button type="button" class="btn primary" onClick=${() => UI.open('post', { clientId: cid })}><${Icon} n="plus" s=${14} />Add post</button>`}
       </div>
@@ -234,7 +234,7 @@ function ContentReport({ posts, all, range, client, data }) {
     <section class="panel">
       <div class="panel-head"><h3>Summary</h3><div class="btn-row">
         <button type="button" class="btn sm" onClick=${() => copyText(contentReportText(title, s, prev, byPillar, byType, top, data), 'Report')}><${Icon} n="copy" s=${13} />Copy report</button>
-        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '' })}><${Icon} n="download" s=${13} />Download client report</button></div></div>
+        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '' })}><${Icon} n="download" s=${13} />Download report</button></div></div>
       <div class="panel-pad">
         <ul class="tips">
           <li><strong>${plural(s.n, 'post')}</strong> went out${prev ? ' (' + delta(s.n, prev.n) + ' vs the period before)' : ''}, reaching <strong>${fmtNum(s.imp)}</strong> impressions with <strong>${fmtNum(s.eng)}</strong> engagements${s.er != null ? ' (' + s.er + '% engagement rate' + (prev && prev.er != null ? ', ' + delta(s.er, prev.er) + ' pts' : '') + ')' : ''}.</li>

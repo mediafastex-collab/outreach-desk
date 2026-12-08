@@ -212,6 +212,8 @@ const ROLE_INFO = {
   viewer: { label: 'Viewer', desc: 'Read only: sees prospects, activity and reports.' },
   client: { label: 'Client', desc: 'For your client: sees the full dashboard for only the clients you share with them. Can\'t change anything.' },
 };
+/* A Client login: read-only and no working tools (Focus run, exports). */
+function isClientUser() { return !!(Store.user && Store.user.role === 'client'); }
 const ROLE_RANK = { client: 0, viewer: 0, member: 1, manager: 2, admin: 3 };
 /* What the signed-in user may do. Without sign-in (local development) everything is allowed. */
 function can(perm, clientId) {
@@ -238,6 +240,7 @@ function modalAllowed(type, p) {
     case 'post': return can('write', p.clientId);
     case 'bulk': case 'addProspect': return can('write', p.clientId || null);
     case 'changeSeq': case 'setList': return can('write');
+    case 'run': case 'reply': return !isClientUser();
     default: return true;
   }
 }
