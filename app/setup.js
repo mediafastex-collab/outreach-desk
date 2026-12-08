@@ -757,19 +757,15 @@ function UsersPanel() {
     onConfirm: async () => { const pw = tempPassword(); if (await act(u, { password: pw })) showTempPassword(u, pw); } });
   const remove = u => UI.open('confirm', { title: 'Delete ' + u.name + '?', danger: true, confirmLabel: 'Delete user', body: 'They can no longer sign in. Their past activity stays in the history. To pause access instead, turn the account off.',
     onConfirm: async () => { const r = await api('DELETE', 'users/' + u.id); if (!r.ok) { UI.toast(authError(r), { bad: true }); return; } await loadUsers(); UI.toast(u.name + ' was deleted.'); } });
-  return html`<section class="panel">
-    <div class="panel-head"><h3>Users</h3><span class="mono muted">${(Users.list || []).length}</span></div>
-    <div class="panel-pad stack">
-      <p class="soft" style="font-size:13px">Everyone signs in with their own email and password. Their role decides what they can change, and client access decides which clients they can see at all.</p>
-      ${Users.error && html`<div class="note-box bad">${Users.error}</div>`}
-      ${Users.loading && !Users.list ? html`<p class="muted">Loading users…</p>` : html`<div class="user-list">
-        ${list.map(u => html`<div class="user-row" key=${u.id}>
+  const team = list.filter(u => u.role !== 'client'), clientUsers = list.filter(u => u.role === 'client');
+  const row = u => html`<div class="user-row" key=${u.id}>
           <span class="me-av">${(u.name || '?').charAt(0).toUpperCase()}</span>
           <div class="user-main">
             <div><strong>${u.name}</strong>${Store.user && u.id === Store.user.id && html` <span class="muted">(you)</span>`} <span class="muted">${u.email}</span></div>
             <div class="task-meta">
               <span class=${'pill ' + (u.role === 'admin' ? 'tone-accent' : u.role === 'viewer' || u.role === 'client' ? 'tone-muted' : 'tone-info')}>${ROLE_INFO[u.role].label}</span>
-              <span class="muted" style="font-size:12.5px">${accessText(u, data)}</span>
+              ${u.role === 'client' ? html`<span class="muted" style="font-size:12.5px">Sees:</span>${(u.clients || []).map(id => data.clients[id]).filter(Boolean).map(c => html`<${ClientChip} key=${c.id} client=${c} />`)}${!(u.clients || []).length && html`<span class="pill tone-overdue">No accounts shared</span>`}`
+                : html`<span class="muted" style="font-size:12.5px">${accessText(u, data)}</span>`}
               ${!u.active && html`<span class="pill tone-overdue">Turned off</span>`}
               ${u.mustChange && u.active && html`<span class="pill tone-today">Temporary password</span>`}
               <span class="muted" style="font-size:12px">${u.lastLogin ? 'Last sign-in ' + relDay(isoOf(new Date(u.lastLogin)), TODAY) : 'Never signed in'}</span>
@@ -784,20 +780,34 @@ function UsersPanel() {
               Store.user && u.id !== Store.user.id ? { label: 'Delete user…', icon: 'trash', danger: true, onSelect: () => remove(u) } : null,
             ]} />
           </div>
-        </div>`)}
-      </div>`}
+        </div>`;
+  return html`<section class="panel">
+    <div class="panel-head"><h3>Team</h3><span class="mono muted">${team.length}</span></div>
+    <div class="panel-pad stack">
+      <p class="soft" style="font-size:13px">Your Fastex Media people. Everyone signs in with their own email and password. Their role decides what they can change, and client access decides which clients they can see at all.</p>
+      ${Users.error && html`<div class="note-box bad">${Users.error}</div>`}
+      ${Users.loading && !Users.list ? html`<p class="muted">Loading users…</p>` : html`<div class="user-list">${team.map(row)}</div>`}
       <details class="role-help"><summary>What each role can do</summary>
         <ul class="tips">${Object.keys(ROLE_INFO).map(k => html`<li key=${k}><strong>${ROLE_INFO[k].label}:</strong> ${ROLE_INFO[k].desc}</li>`)}</ul></details>
     </div>
+  </section>
+  <section class="panel client-logins">
+    <div class="panel-head"><h3>Client logins</h3><span class="mono muted">${clientUsers.length}</span></div>
+    <div class="panel-pad stack">
+      <p class="soft" style="font-size:13px">Logins you give to your clients. They see the dashboard, reports and sequences for <strong>only the accounts shared with them</strong>, and can download the PDF report. They can't change anything, run Focus run or export data.</p>
+      ${Users.list && (clientUsers.length ? html`<div class="user-list">${clientUsers.map(row)}</div>`
+        : html`<p class="muted" style="font-size:13px">No client logins yet.</p>`)}
+      <button type="button" class="btn sm" style="align-self:flex-start" onClick=${() => UI.open('user', { role: 'client' })}><${Icon} n="plus" s=${14} />Add client login</button>
+    </div>
   </section>`;
 }
-function UserModal({ u }) {
+function UserModal({ u, role: role0 }) {
   const data = rawData();
   const team = (data.settings.team || []).slice().sort((a, b) => byText(a.name, b.name));
   const clients = Object.values(data.clients).sort((a, b) => byText(a.name, b.name));
   const editing = !!u;
   const self = editing && Store.user && u.id === Store.user.id;
-  const [v, setV] = useState(() => ({ name: u ? u.name : '', email: u ? u.email : '', role: u ? u.role : 'member',
+  const [v, setV] = useState(() => ({ name: u ? u.name : '', email: u ? u.email : '', role: u ? u.role : (role0 || 'member'),
     all: u ? !u.clients : true, clients: u && u.clients ? u.clients.slice() : [], memberId: u ? (u.memberId || '') : '__new', password: editing ? '' : tempPassword() }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -825,9 +835,9 @@ function UserModal({ u }) {
     if (self && Store.user) { Object.assign(Store.user, r.user); bump(); }
     if (!editing) showTempPassword(r.user, v.password); else UI.toast(r.user.name + ' updated.');
   };
-  return html`<${Modal} title=${editing ? 'Edit ' + u.name : 'Add user'} size="wide" foot=${html`
+  return html`<${Modal} title=${editing ? 'Edit ' + u.name : v.role === 'client' ? 'Add client login' : 'Add team member'} size="wide" foot=${html`
       <button type="button" class="btn" onClick=${() => UI.close()}>Cancel</button>
-      <button type="submit" form="user-form" class="btn primary" disabled=${busy}>${busy ? 'Saving…' : editing ? 'Save' : 'Add user'}</button>`}>
+      <button type="submit" form="user-form" class="btn primary" disabled=${busy}>${busy ? 'Saving…' : editing ? 'Save' : v.role === 'client' ? 'Add client login' : 'Add team member'}</button>`}>
     <form id="user-form" class="stack" onSubmit=${save}>
       <div class="fields">
         <label class="field"><span>Name</span><input id="u-name" class="input" data-autofocus value=${v.name} onInput=${e => set('name', e.target.value)} /></label>
@@ -866,7 +876,8 @@ function ClientAccessPanel() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState('');
   const allIds = Object.keys(data.clients);
-  const people = (Users.list || []).filter(u => u.active && u.role !== 'admin');
+  const people = (Users.list || []).filter(u => u.active && u.role !== 'admin' && u.role !== 'client');
+  const clientLogins = (Users.list || []).filter(u => u.active && u.role === 'client');
   const admins = (Users.list || []).filter(u => u.active && u.role === 'admin');
   const n = needleOf(q);
   const clients = Object.values(data.clients).filter(c => !n || (c.name || '').toLowerCase().indexOf(n) !== -1).sort((a, b) => byText(a.name, b.name));
@@ -901,12 +912,13 @@ function ClientAccessPanel() {
       ${allIds.length > 8 && html`<${SearchBox} id="ca-q" value=${q} onInput=${setQ} placeholder="Search clients…" />`}
     </div>
     ${!Users.list ? html`<p class="panel-pad muted">Loading…</p>` : html`<div class="table-wrap"><table class="data access-table">
-      <thead><tr><th>Client</th><th>Account manager</th>
+      <thead><tr><th>Client</th><th>Account manager</th><th>Client logins</th>
         ${people.map(u => html`<th key=${u.id} class="n"><div class="ac-head"><strong>${u.name}</strong><span class="muted">${ROLE_INFO[u.role].label}</span>
           <label class="check ac-all" title="See every client, including ones added later"><input type="checkbox" disabled=${busy === u.id} checked=${!u.clients} onChange=${() => setAll(u)} />All</label></div></th>`)}</tr></thead>
       <tbody>${clients.map(c => html`<tr key=${c.id}>
         <td><${ClientChip} client=${c} /></td>
         <td><${MemberSelect} id=${'ca-m-' + c.id} cls="select sm" role="manager" settings=${data.settings} value=${c.ownerId} onChange=${x => setManager(c, x)} /></td>
+        <td>${(() => { const cl = clientLogins.filter(u => (u.clients || []).indexOf(c.id) !== -1); return cl.length ? html`<span style="font-size:12.5px">${cl.map(u => u.name).join(', ')}</span>` : html`<span class="muted" style="font-size:12.5px">–</span>`; })()}</td>
         ${people.map(u => html`<td key=${u.id} class="n"><input type="checkbox" aria-label=${u.name + ' can see ' + c.name} disabled=${busy === u.id || !u.clients} checked=${sees(u, c.id)} onChange=${() => toggle(u, c)} /></td>`)}
       </tr>`)}</tbody>
     </table></div>
@@ -917,14 +929,16 @@ function ClientAccessPanel() {
 
 /* What each role may do, shown on Team & access. */
 const PERMISSION_ROWS = [
-  ['See prospects, activity and reports', 1, 1, 1, 1],
-  ['Work Today and Focus run, log invites, messages and replies', 1, 1, 1, 0],
-  ['Add and import prospects, edit their details', 1, 1, 1, 0],
-  ['Delete prospects', 1, 1, 0, 0],
-  ['Add and edit clients, LinkedIn accounts and lists', 1, 1, 0, 0],
-  ['Create and edit sequences and messages', 1, 1, 0, 0],
-  ['Workspace settings: pacing, schedule, team list', 1, 0, 0, 0],
-  ['Add users, set roles and client access, reset passwords', 1, 0, 0, 0],
+  ['See prospects, activity, sequences and reports', 1, 1, 1, 1, 1],
+  ['Download the branded PDF report', 1, 1, 1, 1, 1],
+  ['Export CSV files and backups', 1, 1, 1, 1, 0],
+  ['Work Today and Focus run, log invites, messages and replies', 1, 1, 1, 0, 0],
+  ['Add and import prospects, edit their details', 1, 1, 1, 0, 0],
+  ['Delete prospects', 1, 1, 0, 0, 0],
+  ['Add and edit clients, LinkedIn accounts and lists', 1, 1, 0, 0, 0],
+  ['Create and edit sequences and messages', 1, 1, 0, 0, 0],
+  ['Workspace settings: pacing, schedule, team list', 1, 0, 0, 0, 0],
+  ['Add users, set roles and client access, reset passwords', 1, 0, 0, 0, 0],
 ];
 function UsersView() {
   if (!Store.user || !can('users')) {
@@ -935,7 +949,7 @@ function UsersView() {
     <header class="page-head">
       <div><p class="eyebrow">${Users.list ? plural(n, 'active user') : 'Admins only'}</p><h1>Team & access</h1>
         <p class="lede">Who can sign in, what their role lets them do, and which clients they can see.</p></div>
-      <div class="head-actions"><button type="button" class="btn primary" onClick=${() => UI.open('user', {})}><${Icon} n="plus" s=${14} />Add user</button></div>
+      <div class="head-actions"><button type="button" class="btn" onClick=${() => UI.open('user', { role: 'client' })}><${Icon} n="briefcase" s=${14} />Add client login</button><button type="button" class="btn primary" onClick=${() => UI.open('user', {})}><${Icon} n="plus" s=${14} />Add team member</button></div>
     </header>
     <div class="settings-grid">
       <div class="stack-lg">
@@ -956,7 +970,7 @@ function UsersView() {
             <thead><tr><th>Can…</th>${Object.keys(ROLE_INFO).map(k => html`<th key=${k} class="n">${ROLE_INFO[k].label}</th>`)}</tr></thead>
             <tbody>${PERMISSION_ROWS.map(r => html`<tr key=${r[0]}><td>${r[0]}</td>${r.slice(1).map((v, i) => html`<td key=${i} class="n">${v ? html`<span class="perm-yes" aria-label="Yes"><${Icon} n="check" s=${14} /></span>` : html`<span class="muted" aria-label="No">–</span>`}</td>`)}</tr>`)}</tbody>
           </table></div>
-          <p class="panel-pad muted" style="font-size:12.5px">Client access limits Managers, Members and Viewers to the clients you choose: they don't see the other clients anywhere. Admins always see every client.</p>
+          <p class="panel-pad muted" style="font-size:12.5px">Client access limits Managers, Members and Viewers to the clients you choose: they don't see the other clients anywhere. Client logins only ever see the accounts shared with them. Admins always see every client.</p>
         </section>
   </div>`;
 }
