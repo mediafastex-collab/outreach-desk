@@ -454,10 +454,10 @@ function ConfirmModal({ title, body, confirmLabel, cancelLabel, danger, typed, o
 }
 
 /* Date filter dropdown: Today, Last 7 / 15 days, This month, Last month, Custom dates, All time. */
-function PeriodFilter({ id, value, onChange, prefix, allLabel, title }) {
+function PeriodFilter({ id, value, onChange, prefix, allLabel, title, months }) {
   const v = value || { period: 'all' };
   const r = periodRange(v.period, TODAY, v);
-  const name = k => (k === 'all' && allLabel) || (PERIOD_OPTIONS.find(o => o[0] === k) || [k, k])[1];
+  const name = k => (k === 'all' && allLabel) || (/^m:/.test(k) ? periodRange(k, TODAY).label : (PERIOD_OPTIONS.find(o => o[0] === k) || [k, k])[1]);
   const cur = v.period === 'custom' ? r.label : name(v.period);
   const items = PERIOD_OPTIONS.map(([k]) => k === 'custom'
     ? { label: name(k), icon: 'calendar', checked: v.period === 'custom', meta: v.period === 'custom' ? r.label : '',
@@ -466,6 +466,7 @@ function PeriodFilter({ id, value, onChange, prefix, allLabel, title }) {
     : { label: name(k), checked: v.period === k, meta: k === 'all' ? '' : periodRange(k, TODAY).from ? fmtShort(periodRange(k, TODAY).from) + (k === 'today' ? '' : ' – ' + fmtShort(periodRange(k, TODAY).to)) : '',
         onSelect: () => onChange({ period: k, from: '', to: '' }) });
   items.splice(items.length - 1, 0, { divider: true });
+  if (months) items.splice(items.length - 2, 0, { divider: true }, ...monthOptions(months, TODAY).map(([k, l]) => ({ label: l, checked: v.period === k, onSelect: () => onChange({ period: k, from: '', to: '' }) })));
   return html`<span id=${id} class="period-filter"><${Menu} label=${(prefix ? prefix + ': ' : '') + cur} icon="calendar" btnClass=${'btn sm' + (v.period !== 'all' ? ' filter-on' : '')} title=${title || 'Date filter'} items=${items} /></span>`;
 }
 

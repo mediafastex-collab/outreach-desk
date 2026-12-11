@@ -107,7 +107,7 @@ function ContentView() {
       <div class="seg" role="group" aria-label="View">
         ${[['posts', 'Posts'], ['preview', 'Preview'], ['calendar', 'Calendar'], ['report', 'Report']].map(([k, l]) => html`<button type="button" key=${k} aria-pressed=${f.tab === k ? 'true' : 'false'} onClick=${() => setF({ tab: k })}>${l}</button>`)}
       </div>
-      <${PeriodFilter} id="ct-period" value=${f} onChange=${v => setF(v)} title="When the posts went out" />
+      <${PeriodFilter} id="ct-period" months=${12} value=${f} onChange=${v => setF(v)} title="When the posts went out" />
       ${!UI.scope && client && html`<${ClientSelect} id="ct-client" cls="select sm" data=${data} value=${f.clientId} all=${true} onChange=${v => setF({ clientId: v, pillarId: '', type: '' })} />`}
       ${client && html`<select id="ct-pillar" class=${'select sm' + (f.pillarId ? ' filter-on' : '')} value=${f.pillarId} onChange=${e => setF({ pillarId: e.target.value })}>
         <option value="">All pillars</option>${pillars.map(p => html`<option key=${p.id} value=${p.id} selected=${f.pillarId === p.id}>${p.name}</option>`)}</select>`}
@@ -234,7 +234,7 @@ function ContentReport({ posts, all, range, client, data }) {
     <section class="panel">
       <div class="panel-head"><h3>Summary</h3><div class="btn-row">
         <button type="button" class="btn sm" onClick=${() => copyText(contentReportText(title, s, prev, byPillar, byType, top, data), 'Report')}><${Icon} n="copy" s=${13} />Copy report</button>
-        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '', period: f })}><${Icon} n="download" s=${13} />Download report</button></div></div>
+        <button type="button" class="btn sm primary" onClick=${() => UI.open('clientReport', { clientId: client ? client.id : '', period: UI.contentFilter })}><${Icon} n="download" s=${13} />Download report</button></div></div>
       <div class="panel-pad">
         <ul class="tips">
           <li><strong>${plural(s.n, 'post')}</strong> went out${prev ? ' (' + delta(s.n, prev.n) + ' vs the period before)' : ''}, reaching <strong>${fmtNum(s.imp)}</strong> impressions with <strong>${fmtNum(s.eng)}</strong> engagements${s.er != null ? ' (' + s.er + '% engagement rate' + (prev && prev.er != null ? ', ' + delta(s.er, prev.er) + ' pts' : '') + ')' : ''}.</li>
@@ -245,6 +245,8 @@ function ContentReport({ posts, all, range, client, data }) {
         </ul>
       </div>
     </section>
+    ${prev && html`<section class="panel"><div class="panel-head"><h3>${periodName(range)} vs ${periodName(pr)}</h3><span class="muted" style="font-size:12px">Change from the period before</span></div>
+      <div class="table-wrap" dangerouslySetInnerHTML=${{ __html: compareTableHtml(contentCompareRows(s, prev), periodName(range), periodName(pr)) }}></div></section>`}
     ${posts.length > 0 && html`<section class="panel"><div class="panel-head"><h3>Impressions per post</h3><span class="muted" style="font-size:12.5px">In the order they went out</span></div>
       <div class="panel-pad"><${Svg} svg=${svgColumns(posts.slice().sort((x, y) => (x.postedOn + (x.postedAt || '')).localeCompare(y.postedOn + (y.postedAt || ''))).map(x => ({ label: fmtShort(x.postedOn), impressions: num((x.metrics || {}).impressions) })), [{ k: 'impressions', color: BRAND.orange }], { h: 200 })} /></div></section>`}
     ${client && byPillar.some(g => g.n) && html`<div class="report-grid">
@@ -273,6 +275,8 @@ function ContentReport({ posts, all, range, client, data }) {
           <td class="n mono">${fmtNum(engagementsOf(x))} eng.</td><td class="n mono">${erOf(num(x.metrics.impressions), engagementsOf(x))}%</td></tr>`; })}</tbody></table></div>`
         : html`<p class="panel-pad muted">Add impressions and engagement numbers to posts to see the top ones.</p>`}
     </section>
+    ${posts.length > 0 && html`<section class="panel"><div class="panel-head"><h3>Every post this period</h3><span class="muted" style="font-size:12.5px">${plural(posts.length, 'post')}, full text, in the order they went out</span></div>
+      <div class="panel-pad" dangerouslySetInnerHTML=${{ __html: allPostsHtml(posts.slice().sort((x, y) => (x.postedOn + (x.postedAt || '')).localeCompare(y.postedOn + (y.postedAt || ''))), client || data.clients[posts[0].clientId]) }}></div></section>`}
   </div>`;
 }
 

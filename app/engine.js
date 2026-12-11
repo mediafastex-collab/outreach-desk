@@ -1096,8 +1096,20 @@ function projectTimeline(p, seq, settings, t) {
 /* ---------- analytics ---------- */
 /* Date filters used on every screen. */
 const PERIOD_OPTIONS = [['all', 'All time'], ['today', 'Today'], ['7d', 'Last 7 days'], ['15d', 'Last 15 days'], ['month', 'This month'], ['lastmonth', 'Last month'], ['custom', 'Custom dates…']];
+/* The last n whole months before this one, newest first: [['m:2026-11', 'November 2026'], …] */
+function monthOptions(n, t) {
+  const d = dateOf(t || todayISO()), out = [];
+  for (let i = 1; i <= n; i++) { const m = new Date(d.getFullYear(), d.getMonth() - i, 1, 12); out.push(['m:' + isoOf(m).slice(0, 7), MONTHS_LONG[m.getMonth()] + ' ' + m.getFullYear()]); }
+  return out;
+}
 function periodRange(key, t, custom) {
   const d = dateOf(t);
+  if (/^m:\d{4}-\d{2}$/.test(key || '')) {
+    const y = Number(key.slice(2, 6)), mo = Number(key.slice(7, 9)) - 1;
+    const s = new Date(y, mo, 1, 12), e = new Date(y, mo + 1, 0, 12);
+    const to = isoOf(e) > t ? t : isoOf(e);
+    return { from: isoOf(s), to, label: MONTHS_LONG[mo] + ' ' + y };
+  }
   switch (key) {
     case 'today': return { from: t, to: t, label: 'Today' };
     case '7d': return { from: addDays(t, -6), to: t, label: 'Last 7 days' };

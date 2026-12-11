@@ -83,6 +83,48 @@ function deltaHtml(cur, prev, rate) {
   return '<span class="cr-delta ' + cls + '">' + txt + '</span>';
 }
 
+
+/* ---------- period comparison ---------- */
+function isWholeMonth(r) { return !!(r && r.from && r.to && r.from.slice(8) === '01' && addDays(r.to, 1).slice(8) === '01'); }
+/* "September 2026", or "1 Sep – 15 Sep 2026" */
+function periodName(r) {
+  if (!r || !r.from) return 'All time';
+  if (isWholeMonth(r) || (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7))) return MONTHS_LONG[Number(r.from.slice(5, 7)) - 1] + ' ' + r.from.slice(0, 4) + (isWholeMonth(r) ? '' : ' (to ' + fmtShort(r.to) + ')');
+  return fmtShort(r.from) + ' – ' + fmtShort(r.to) + ' ' + r.to.slice(0, 4);
+}
+/* rows: [label, current, previous, kind] where kind is 'n' (count), 'pct' (rate in %) or 'k' (big count) */
+function compareTableHtml(rows, curName, prevName) {
+  const f = (v, kind) => v == null ? '–' : kind === 'pct' ? v + '%' : kind === 'k' ? fmtK(v) : fmtNum(v);
+  return '<table class="cmp"><thead><tr><th>Metric</th><th class="n">' + escH(curName) + '</th><th class="n">' + escH(prevName) + '</th><th class="n">Change</th></tr></thead><tbody>'
+    + rows.map(([l, c, p, kind]) => '<tr><td>' + escH(l) + '</td><td class="n"><b>' + f(c, kind) + '</b></td><td class="n">' + f(p, kind) + '</td><td class="n">' + (c == null || p == null ? '–' : (deltaHtml(c, p, kind === 'pct') || '<span class="cr-delta flat">Same as before</span>')) + '</td></tr>').join('')
+    + '</tbody></table>';
+}
+function outreachCompareRows(a, p) {
+  return [['Connection requests', a.k.invites, p.k.invites, 'n'], ['New connections', a.k.accepted, p.k.accepted, 'n'], ['Acceptance rate', a.acceptRate, p.acceptRate, 'pct'],
+    ['Messages sent', a.k.messages, p.k.messages, 'n'], ['Replies', a.k.replies, p.k.replies, 'n'], ['Reply rate', a.replyRate, p.replyRate, 'pct'],
+    ['Positive replies', a.k.positive, p.k.positive, 'n'], ['Meetings booked', a.k.meetings, p.k.meetings, 'n']];
+}
+function contentCompareRows(s, p) {
+  const avg = x => x.n ? Math.round(x.eng / x.n) : null;
+  const rows = [['Posts published', s.n, p.n, 'n'], ['Impressions', s.imp, p.imp, 'n'], ['Engagements', s.eng, p.eng, 'n'], ['Engagement rate', s.er, p.er, 'pct'],
+    ['Avg. engagements per post', avg(s), avg(p), 'n']];
+  if (s.followers != null && p.followers != null) rows.push(['New followers', s.followers, p.followers, 'n']);
+  return rows;
+}
+/* Every post in full, for the personal branding report. */
+function allPostsHtml(posts, client) {
+  return '<div class="allposts">' + posts.map((x, i) => {
+    const m = x.metrics || {}, imp = num(m.impressions), eng = engagementsOf(x);
+    const pills = (x.pillarIds || []).map(id => pillarOf(client, id)).filter(Boolean).map(p => '<span class="pp"><i style="background:' + (p.color || BRAND.orange) + '"></i>' + escH(p.name) + '</span>').join('');
+    return '<article class="post-full"><div class="pf-head"><span class="pf-n">' + (i + 1) + '</span><span class="pf-meta">' + escH(fmtShort(x.postedOn) + ' ' + String(x.postedOn || '').slice(0, 4) + (x.postedAt ? ' · ' + fmtTime(x.postedAt) : '') + ' · ' + typeName(client, x.type)) + '</span>' + pills + '</div>'
+      + '<div class="pf-text">' + (escH(String(x.text || x.hook || '').trim()) || '<span class="muted">No text saved for this post.</span>') + '</div>'
+      + '<div class="top-stats"><span><b>' + fmtNum(imp) + '</b> impressions</span><span><b>' + fmtNum(m.reactions || 0) + '</b> likes</span><span><b>' + fmtNum(m.comments || 0) + '</b> comments</span><span><b>' + fmtNum(m.reposts || 0) + '</b> shares</span>'
+      + (num(m.clicks) ? '<span><b>' + fmtNum(m.clicks) + '</b> clicks</span>' : '') + (num(m.saves) ? '<span><b>' + fmtNum(m.saves) + '</b> saves</span>' : '') + (num(m.videoViews) ? '<span><b>' + fmtNum(m.videoViews) + '</b> video views</span>' : '')
+      + (imp ? '<span class="er">' + erOf(imp, eng) + '% ER</span>' : '') + '</div>'
+      + (x.url ? '<a href="' + escH(x.url) + '">View on LinkedIn</a>' : '') + '</article>';
+  }).join('') + '</div>';
+}
+
 /* ---------- report data ---------- */
 const STATUS_COLORS = { queued: '#D9D6D0', invited: '#C9C4BC', connected: '#F6C39E', active: '#E8874F', replied: '#C94A00', interested: '#FF6600', nurture: '#F0B27A', meeting: '#8A3200', not_interested: '#E8E5DF', finished: '#ECEAE5', withdrawn: '#F3F1ED', paused: '#E0DDD7' };
 function outreachReport(data, clientId, range) {
@@ -160,7 +202,8 @@ function ClientReportModal({ clientId: c0, period: p0 }) {
             : html`<select id="cr-client" class="select" value=${cid} onChange=${e => setCid(e.target.value)}>${clients.map(c => html`<option key=${c.id} value=${c.id} selected=${cid === c.id}>${c.name}</option>`)}</select>`}</label>
         <div class="field"><span>Period</span>
           <select id="cr-period" class="select" value=${period.period} onChange=${e => setPeriod({ period: e.target.value, from: period.from || addDays(TODAY, -29), to: period.to || TODAY })}>
-            ${PERIOD_OPTIONS.filter(o => o[0] !== 'today').map(([k, l]) => html`<option key=${k} value=${k} selected=${period.period === k}>${l.replace('…', '')}</option>`)}</select>
+            ${PERIOD_OPTIONS.filter(o => o[0] !== 'today').map(([k, l]) => html`<option key=${k} value=${k} selected=${period.period === k}>${l.replace('…', '')}</option>`)}
+            <optgroup label="A specific month">${monthOptions(12, TODAY).map(([k, l]) => html`<option key=${k} value=${k} selected=${period.period === k}>${l}</option>`)}</optgroup></select>
           <span class="hint">${range.from ? fmtShort(range.from) + ' – ' + fmtShort(range.to) + ' ' + range.to.slice(0, 4) : 'Everything up to today'}</span>
           ${period.period === 'custom' && html`<div class="team-row" style="margin-top:6px"><input class="input sm" type="date" aria-label="From" value=${period.from} onInput=${e => setPeriod(Object.assign({}, period, { from: e.target.value }))} /><span class="muted">to</span><input class="input sm" type="date" aria-label="To" value=${period.to} onInput=${e => setPeriod(Object.assign({}, period, { to: e.target.value }))} /></div>`}
         </div>
@@ -215,6 +258,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('Positive replies', fmtNum(a.k.positive), p && deltaHtml(a.k.positive, p.k.positive))
       + kpi('Meetings booked', fmtNum(a.k.meetings), p && deltaHtml(a.k.meetings, p.k.meetings), '', true)
       + '</div>'
+      + (p ? card(periodName(range) + ' vs ' + periodName(prevRange(range)), compareTableHtml(outreachCompareRows(a, p), periodName(range), periodName(prevRange(range))), 'Change from the period before') : '')
       + card('Activity over time', '<div class="legend"><span><i style="background:' + BRAND.ember + '"></i>Connection requests</span><span><i style="background:' + BRAND.orange + '"></i>Messages</span></div>' + svgColumns(O.series.points, [{ k: 'invites', color: BRAND.ember }, { k: 'messages', color: BRAND.orange }]), O.series.weekly ? 'Per week' : 'Per day')
       + '<div class="two">'
       + card('Conversion funnel', funnel[0].v ? svgFunnel(funnel) : '<p class="empty">No connection requests in this period.</p>', 'People invited in this period')
@@ -238,6 +282,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('New followers', fmtNum(s.followers), p && deltaHtml(s.followers, p.followers))
       + kpi('Avg. engagements', s.n ? fmtNum(Math.round(s.eng / s.n)) : '–', '', 'per post')
       + '</div>'
+      + (p ? card(periodName(range) + ' vs ' + periodName(prevRange(range)), compareTableHtml(contentCompareRows(s, p), periodName(range), periodName(prevRange(range))), 'Change from the period before') : '')
       + (C.timeline.length ? card('Impressions per post', svgColumns(C.timeline, [{ k: 'impressions', color: BRAND.orange }], { h: 200 }), 'In the order they went out') : '')
       + '<div class="two">'
       + card('Content pillar mix', pillSegs.length ? '<div class="donut-wrap">' + svgDonut(pillSegs, fmtNum(s.n), 'posts') + legendHtml(pillSegs) + '</div>' : '<p class="empty">No pillars tagged yet.</p>', 'A post with two pillars counts in both')
@@ -254,6 +299,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
           + (x.url ? '<a href="' + escH(x.url) + '">View on LinkedIn</a>' : '') + '</div></article>';
       }).join('') + '</div>', 'Most engagements') : '')
       + (s.n ? card('When posts went out', hbarsHtml(C.byDay.map(g => ({ label: g.d, v: g.n, color: g.er != null && g.er === Math.max(...C.byDay.map(z => z.er || 0)) ? BRAND.orange : BRAND.fill, note: g.er != null ? g.er + '% ER' : '' }))), 'Posts per weekday · orange = best engagement rate') : '')
+      + (C.posts.length ? '<section class="allposts-wrap"><div class="card-head"><h3>Every post this period</h3><span>' + C.posts.length + ' posts, full text, in the order they went out</span></div>' + allPostsHtml(C.posts, C.client) + '</section>' : '')
       + '</section>';
   }
 
@@ -291,7 +337,7 @@ h1, h2, h3 { font-family: Newsreader, Georgia, serif; font-weight: 400; margin: 
 .kpi.hero { background: #FFF1E6; border-color: #F6C39E; color: #0D0D0D; } .kpi.hero .k { color: #C94A00; } .kpi.hero .s span { color: #63636B; }
 .kpi .k { font-size: 11.5px; color: #63636B; } .kpi .v { font-family: Newsreader, Georgia, serif; font-size: 34px; line-height: 1.1; margin-top: 4px; } .kpi .s { font-size: 11px; margin-top: 4px; min-height: 14px; } .kpi .s span { color: #63636B; }
 .cr-delta { font-weight: 600; font-size: 11px; } .cr-delta.up { color: #1D7A46; } .cr-delta.down { color: #B3261E; } .cr-delta.flat { color: #63636B; }
-.kpi.hero .cr-delta.up { color: #1D7A46; } .kpi.hero .cr-delta.down { color: #FF9A8F; }
+.kpi.hero .cr-delta.up { color: #1D7A46; } .kpi.hero .cr-delta.down { color: #B3261E; }
 .card { background: #fff; border: 1px solid #E6E3DD; border-radius: 18px; padding: 14px 16px 16px; margin-bottom: 10px; break-inside: avoid; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; } .card-head h3 { font-size: 19px; } .card-head span { font-size: 10.5px; color: #63636B; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .two .card { margin-bottom: 10px; }
@@ -306,6 +352,12 @@ table { width: 100%; border-collapse: collapse; font-size: 12px; } th { text-ali
 td { padding: 8px; border-bottom: 1px solid #F1EFEA; } .n { text-align: right; font-variant-numeric: tabular-nums; } .dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 8px; } .hit { color: #1D7A46; }
 .tops { display: flex; flex-direction: column; gap: 10px; } .top { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid #F1EFEA; } .top:first-child { border-top: 0; padding-top: 0; }
 .rank { width: 30px; height: 30px; border-radius: 999px; background: #FF6600; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: Newsreader, Georgia, serif; font-size: 16px; } .top:first-child .rank { background: #FF6600; color: #0D0D0D; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 12px; } .cmp th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #63636B; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #E6E3DD; } .cmp td { padding: 7px 8px; border-bottom: 1px solid #F1EFEA; } .cmp .n { text-align: right; font-variant-numeric: tabular-nums; } .cmp th.n:nth-child(2), .cmp td.n:nth-child(2) { color: #0D0D0D; } .cmp td.n:nth-child(3) { color: #63636B; }
+.allposts-wrap { margin-top: 4mm; } .allposts-wrap > .card-head { margin-bottom: 8px; }
+.post-full { background: #fff; border: 1px solid #E6E3DD; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; break-inside: avoid; }
+.pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; } .pf-n { width: 24px; height: 24px; border-radius: 999px; background: #FFF1E6; color: #C94A00; font-weight: 700; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; } .pf-meta { font-size: 11px; color: #63636B; }
+.pp { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: #F1EFEA; } .pp i { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+.pf-text { white-space: pre-wrap; font-size: 12.5px; line-height: 1.55; margin-bottom: 10px; color: #0D0D0D; } .post-full a { font-size: 11px; color: #C94A00; }
 .top-meta { font-size: 10.5px; color: #63636B; } .top p { margin: 4px 0 8px; font-size: 12.5px; line-height: 1.5; } .top-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #63636B; } .top-stats b { color: #0D0D0D; } .top-stats .er { color: #C94A00; font-weight: 600; }
 .top a { font-size: 11px; color: #C94A00; } .empty { color: #63636B; font-size: 12px; margin: 0; }
 .footer { margin-top: 10mm; padding-top: 6mm; border-top: 1px solid #E6E3DD; display: flex; justify-content: space-between; font-size: 10.5px; color: #63636B; }

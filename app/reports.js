@@ -123,7 +123,7 @@ function ReportsView() {
       <div class="head-actions"><${HelpButton} view="reports" /><button type="button" class="btn" onClick=${() => copyText(reportText(title, range, a, sc), 'Report')}><${Icon} n="copy" s=${14} />Copy as text</button><button type="button" class="btn primary" onClick=${() => UI.open('clientReport', { clientId: UI.scope || f.clientId, period: f })}><${Icon} n="download" s=${14} />Download report</button></div>
     </header>
     <div class="toolbar">
-      <${PeriodFilter} id="r-period" value=${f} onChange=${v => setF(v)} title="Period the report covers" />
+      <${PeriodFilter} id="r-period" months=${12} value=${f} onChange=${v => setF(v)} title="Period the report covers" />
       ${!UI.scope && html`<${ClientSelect} id="r-client" cls="select sm" data=${data} value=${f.clientId} all=${true} includeInactive=${true} onChange=${v => setF({ clientId: v, listId: '' })} />`}
       <${ClientListSelect} id="r-list" data=${data} clientId=${UI.scope || f.clientId} listId=${rl} onChange=${(c, l) => setF({ clientId: UI.scope || c, listId: l })} />
     </div>
@@ -134,6 +134,8 @@ function ReportsView() {
       ${kpi('Replies', a.k.replies, a.msgCohort ? fmtPct(a.replyRate) + ' reply rate' : null, 'replies')}
       ${kpi('Meetings booked', a.k.meetings, a.k.positive ? plural(a.k.positive, 'positive reply', 'positive replies') : null, 'meetings')}
     </div>
+    ${prev && html`<section class="panel"><div class="panel-head"><h3>${periodName(range)} vs ${periodName(pr)}</h3><span class="muted" style="font-size:12px">Change from the period before</span></div>
+      <div class="table-wrap" dangerouslySetInnerHTML=${{ __html: compareTableHtml(outreachCompareRows(a, prev), periodName(range), periodName(pr)) }}></div></section>`}
     <div class="report-grid">
       <${ActivityChart} series=${series} />
       <section class="panel"><div class="panel-head"><h3>Conversion funnel</h3><span class="muted" style="font-size:12px">People invited in this period</span></div>
