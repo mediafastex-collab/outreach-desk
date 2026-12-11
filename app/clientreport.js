@@ -104,7 +104,8 @@ function datesText(r) {
 /* "▲ ▼ compare with 1 Nov – 11 Nov 2026 (the same days last month)" */
 function compareNote(r) {
   const p = prevRange(r); if (!p) return '';
-  const why = isWholeMonth(r) ? 'the month before' : (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7)) ? 'the same days last month' : 'the same number of days just before';
+  const n = Math.round((dateOf(r.to) - dateOf(r.from)) / 86400000) + 1;
+  const why = isWholeMonth(r) ? 'the month before' : 'the ' + n + ' days just before';
   return 'Showing ' + datesText(r) + '. Green ▲ and red ▼ compare with ' + datesText(p) + ' (' + why + ').';
 }
 /* rows: [label, current, previous, kind] where kind is 'n' (count), 'pct' (rate in %) or 'k' (big count) */

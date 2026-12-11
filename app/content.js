@@ -67,12 +67,6 @@ function prevRange(r) {
   const days = Math.round((dateOf(r.to) - dateOf(r.from)) / 86400000) + 1;
   const isMonth = r.from.slice(8) === '01' && addDays(r.to, 1).slice(8) === '01';
   if (isMonth) { const end = addDays(r.from, -1); return { from: end.slice(0, 8) + '01', to: end }; }
-  /* Month to date (1–11 Dec): the same days of the month before (1–11 Nov), cut at that month's end. */
-  if (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7)) {
-    const end = addDays(r.from, -1), start = end.slice(0, 8) + '01';
-    const same = start.slice(0, 8) + r.to.slice(8);
-    return { from: start, to: same > end || !isISODate(same) ? end : same };
-  }
   return { from: addDays(r.from, -days), to: addDays(r.from, -1) };
 }
 function slotOf(at) { const h = Number(String(at || '').slice(0, 2)); if (!at || isNaN(h)) return 'Time not set'; return h < 12 ? 'Morning (before 12)' : h < 17 ? 'Afternoon (12–5 pm)' : 'Evening (after 5 pm)'; }
