@@ -89,14 +89,23 @@ function isWholeMonth(r) { return !!(r && r.from && r.to && r.from.slice(8) === 
 /* "September 2026", or "1 Sep – 15 Sep 2026" */
 function periodName(r) {
   if (!r || !r.from) return 'All time';
-  if (isWholeMonth(r) || (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7))) return MONTHS_LONG[Number(r.from.slice(5, 7)) - 1] + ' ' + r.from.slice(0, 4) + (isWholeMonth(r) ? '' : ' (to ' + fmtShort(r.to) + ')');
-  return fmtShort(r.from) + ' – ' + fmtShort(r.to) + ' ' + r.to.slice(0, 4);
+  if (isWholeMonth(r)) return MONTHS_LONG[Number(r.from.slice(5, 7)) - 1] + ' ' + r.from.slice(0, 4) + ' (1 – ' + Number(r.to.slice(8)) + ' ' + MONTHS[Number(r.to.slice(5, 7)) - 1] + ')';
+  return datesText(r);
+}
+/* "1 – 11 Dec 2026", "28 Nov – 4 Dec 2026", "30 Dec 2025 – 5 Jan 2026" */
+function datesText(r) {
+  if (!r || !r.from) return '';
+  const a = r.from, b = r.to, D = x => Number(x.slice(8)), M = x => MONTHS[Number(x.slice(5, 7)) - 1];
+  if (a === b) return D(a) + ' ' + M(a) + ' ' + a.slice(0, 4);
+  if (a.slice(0, 7) === b.slice(0, 7)) return D(a) + ' – ' + D(b) + ' ' + M(b) + ' ' + b.slice(0, 4);
+  if (a.slice(0, 4) === b.slice(0, 4)) return D(a) + ' ' + M(a) + ' – ' + D(b) + ' ' + M(b) + ' ' + b.slice(0, 4);
+  return D(a) + ' ' + M(a) + ' ' + a.slice(0, 4) + ' – ' + D(b) + ' ' + M(b) + ' ' + b.slice(0, 4);
 }
 /* "▲ ▼ compare with 1 Nov – 11 Nov 2026 (the same days last month)" */
 function compareNote(r) {
   const p = prevRange(r); if (!p) return '';
   const why = isWholeMonth(r) ? 'the month before' : (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7)) ? 'the same days last month' : 'the same number of days just before';
-  return 'Green ▲ and red ▼ compare with ' + fmtShort(p.from) + ' – ' + fmtShort(p.to) + ' ' + p.to.slice(0, 4) + ' (' + why + ').';
+  return 'Showing ' + datesText(r) + '. Green ▲ and red ▼ compare with ' + datesText(p) + ' (' + why + ').';
 }
 /* rows: [label, current, previous, kind] where kind is 'n' (count), 'pct' (rate in %) or 'k' (big count) */
 function compareTableHtml(rows, curName, prevName) {

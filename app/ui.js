@@ -458,7 +458,7 @@ function PeriodFilter({ id, value, onChange, prefix, allLabel, title, months }) 
   const v = value || { period: 'all' };
   const r = periodRange(v.period, TODAY, v);
   const name = k => (k === 'all' && allLabel) || (/^m:/.test(k) ? periodRange(k, TODAY).label : (PERIOD_OPTIONS.find(o => o[0] === k) || [k, k])[1]);
-  const cur = v.period === 'custom' ? r.label : name(v.period);
+  const cur = v.period === 'custom' ? r.label : name(v.period) + (r.from && v.period !== 'today' && !/^m:/.test(v.period) && v.period !== 'lastmonth' ? ' · ' + fmtShort(r.from) + ' – ' + fmtShort(r.to) : '');
   const items = PERIOD_OPTIONS.map(([k]) => k === 'custom'
     ? { label: name(k), icon: 'calendar', checked: v.period === 'custom', meta: v.period === 'custom' ? r.label : '',
         onSelect: () => UI.open('range', { title: (prefix ? prefix + ': ' : '') + 'custom dates', from: v.period === 'custom' ? r.from : addDays(TODAY, -6), to: v.period === 'custom' ? r.to : TODAY,
