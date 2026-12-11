@@ -79,6 +79,7 @@ function TaskRow({ task, showClient }) {
     <div class="task-body">
       <div class="task-top">
         <button type="button" class="task-name" onClick=${() => UI.openProspect(p)}>${fullName(p)}</button>
+        <span title="Stage"><${StatusPill} status=${p.status} /></span>
         ${sub && html`<span class="task-sub">${sub}</span>`}
       </div>
       <div class="task-meta">
@@ -95,7 +96,7 @@ function TaskRow({ task, showClient }) {
       ${text && html`<button type="button" class=${'task-msg' + (open ? '' : ' clamp')} aria-expanded=${open ? 'true' : 'false'} title=${open ? 'Collapse' : 'Show the full message'} onClick=${() => setOpen(!open)}><span class="mt"><${MsgText} text=${text} /></span></button>`}
       ${task.kind === 'step' && !text && task.step.type !== 'connect' && html`<p class="task-note">${(STEP_TYPES[task.step.type] || STEP_TYPES.task).verb}.</p>`}
       ${task.kind === 'reply' && lastReply && lastReply.note && html`<p class="task-note">“${lastReply.note}”</p>`}
-      ${task.kind === 'reminder' && html`<p class="task-note">${task.note || 'Follow up with ' + (p.firstName || 'them') + '.'} <span class="muted">(${STATUSES[p.status] ? STATUSES[p.status].label : p.status})</span></p>`}
+      ${task.kind === 'reminder' && html`<p class="task-note">${task.note || 'Follow up with ' + (p.firstName || 'them') + '.'}</p>`}
     </div>
     <div class="task-actions">
       ${actions}
@@ -247,6 +248,7 @@ function WaitingRow({ task }) {
     <div class="task-body">
       <div class="task-top">
         <button type="button" class="task-name" onClick=${() => UI.openProspect(p)}>${fullName(p)}</button>
+        <span title="Stage"><${StatusPill} status=${p.status} /></span>
         <span class="task-sub">${roleLine(p)}</span>
       </div>
       <div class="task-meta">
@@ -628,7 +630,7 @@ function RunModal({ accountKey }) {
 `}>
     <div class="run-card">
       <div>
-        <div class="task-meta" style="margin-bottom:8px"><${ClientChip} client=${task.client} /><span class="task-step">${task.sender ? task.sender.name : ''}</span></div>
+        <div class="task-meta" style="margin-bottom:8px"><${ClientChip} client=${task.client} /><span class="task-step">${task.sender ? task.sender.name : ''}</span><${StatusPill} status=${p.status} /></div>
         <div class="run-name">${fullName(p)}</div>
         <div class="muted">${roleLine(p) || 'No position or company yet'}</div>
       </div>
