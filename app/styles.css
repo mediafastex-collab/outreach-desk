@@ -1091,3 +1091,4 @@ body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
 .post-full .top-stats b { color: var(--ink, #0D0D0D); }
 .post-full .top-stats .er { color: #C94A00; font-weight: 600; }
 .post-full a { font-size: 12.5px; color: #C94A00; }
+.cmp-note { font-size: 12.5px; color: var(--ink-3, #63636B); margin: -6px 0 0; }

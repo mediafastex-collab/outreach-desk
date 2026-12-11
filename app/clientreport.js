@@ -92,6 +92,12 @@ function periodName(r) {
   if (isWholeMonth(r) || (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7))) return MONTHS_LONG[Number(r.from.slice(5, 7)) - 1] + ' ' + r.from.slice(0, 4) + (isWholeMonth(r) ? '' : ' (to ' + fmtShort(r.to) + ')');
   return fmtShort(r.from) + ' – ' + fmtShort(r.to) + ' ' + r.to.slice(0, 4);
 }
+/* "▲ ▼ compare with 1 Nov – 11 Nov 2026 (the same days last month)" */
+function compareNote(r) {
+  const p = prevRange(r); if (!p) return '';
+  const why = isWholeMonth(r) ? 'the month before' : (r.from.slice(8) === '01' && r.from.slice(0, 7) === r.to.slice(0, 7)) ? 'the same days last month' : 'the same number of days just before';
+  return 'Green ▲ and red ▼ compare with ' + fmtShort(p.from) + ' – ' + fmtShort(p.to) + ' ' + p.to.slice(0, 4) + ' (' + why + ').';
+}
 /* rows: [label, current, previous, kind] where kind is 'n' (count), 'pct' (rate in %) or 'k' (big count) */
 function compareTableHtml(rows, curName, prevName) {
   const f = (v, kind) => v == null ? '–' : kind === 'pct' ? v + '%' : kind === 'k' ? fmtK(v) : fmtNum(v);
@@ -257,7 +263,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('Replies', fmtNum(a.k.replies), p && deltaHtml(a.k.replies, p.k.replies), a.msgCohort ? pctTxt(a.replyRate) + ' reply rate' : '')
       + kpi('Positive replies', fmtNum(a.k.positive), p && deltaHtml(a.k.positive, p.k.positive))
       + kpi('Meetings booked', fmtNum(a.k.meetings), p && deltaHtml(a.k.meetings, p.k.meetings), '', true)
-      + '</div>'
+      + '</div>' + (p ? '<p class="cmp-note">' + escH(compareNote(range)) + '</p>' : '')
       + (p ? card(periodName(range) + ' vs ' + periodName(prevRange(range)), compareTableHtml(outreachCompareRows(a, p), periodName(range), periodName(prevRange(range))), 'Change from the period before') : '')
       + card('Activity over time', '<div class="legend"><span><i style="background:' + BRAND.ember + '"></i>Connection requests</span><span><i style="background:' + BRAND.orange + '"></i>Messages</span></div>' + svgColumns(O.series.points, [{ k: 'invites', color: BRAND.ember }, { k: 'messages', color: BRAND.orange }]), O.series.weekly ? 'Per week' : 'Per day')
       + '<div class="two">'
@@ -281,7 +287,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('Engagement rate', s.er == null ? '–' : s.er + '%', p && deltaHtml(s.er, p.er, true), '', true)
       + kpi('New followers', fmtNum(s.followers), p && deltaHtml(s.followers, p.followers))
       + kpi('Avg. engagements', s.n ? fmtNum(Math.round(s.eng / s.n)) : '–', '', 'per post')
-      + '</div>'
+      + '</div>' + (p ? '<p class="cmp-note">' + escH(compareNote(range)) + '</p>' : '')
       + (p ? card(periodName(range) + ' vs ' + periodName(prevRange(range)), compareTableHtml(contentCompareRows(s, p), periodName(range), periodName(prevRange(range))), 'Change from the period before') : '')
       + (C.timeline.length ? card('Impressions per post', svgColumns(C.timeline, [{ k: 'impressions', color: BRAND.orange }], { h: 200 }), 'In the order they went out') : '')
       + '<div class="two">'
@@ -353,6 +359,7 @@ td { padding: 8px; border-bottom: 1px solid #F1EFEA; } .n { text-align: right; f
 .tops { display: flex; flex-direction: column; gap: 10px; } .top { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid #F1EFEA; } .top:first-child { border-top: 0; padding-top: 0; }
 .rank { width: 30px; height: 30px; border-radius: 999px; background: #FF6600; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: Newsreader, Georgia, serif; font-size: 16px; } .top:first-child .rank { background: #FF6600; color: #0D0D0D; }
 .cmp { width: 100%; border-collapse: collapse; font-size: 12px; } .cmp th { text-align: left; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #63636B; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #E6E3DD; } .cmp td { padding: 7px 8px; border-bottom: 1px solid #F1EFEA; } .cmp .n { text-align: right; font-variant-numeric: tabular-nums; } .cmp th.n:nth-child(2), .cmp td.n:nth-child(2) { color: #0D0D0D; } .cmp td.n:nth-child(3) { color: #63636B; }
+.cmp-note { font-size: 11px; color: #63636B; margin: -2px 0 10px; }
 .allposts-wrap { margin-top: 4mm; } .allposts-wrap > .card-head { margin-bottom: 8px; }
 .post-full { background: #fff; border: 1px solid #E6E3DD; border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; break-inside: avoid; }
 .pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; } .pf-n { width: 24px; height: 24px; border-radius: 999px; background: #FFF1E6; color: #C94A00; font-weight: 700; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; } .pf-meta { font-size: 11px; color: #63636B; }

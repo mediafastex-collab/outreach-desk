@@ -134,6 +134,7 @@ function ReportsView() {
       ${kpi('Replies', a.k.replies, a.msgCohort ? fmtPct(a.replyRate) + ' reply rate' : null, 'replies')}
       ${kpi('Meetings booked', a.k.meetings, a.k.positive ? plural(a.k.positive, 'positive reply', 'positive replies') : null, 'meetings')}
     </div>
+    ${prev && html`<p class="cmp-note">${compareNote(range)}</p>`}
     ${prev && html`<section class="panel"><div class="panel-head"><h3>${periodName(range)} vs ${periodName(pr)}</h3><span class="muted" style="font-size:12px">Change from the period before</span></div>
       <div class="table-wrap" dangerouslySetInnerHTML=${{ __html: compareTableHtml(outreachCompareRows(a, prev), periodName(range), periodName(pr)) }}></div></section>`}
     <div class="report-grid">
