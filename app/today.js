@@ -74,7 +74,7 @@ function TaskRow({ task, showClient }) {
     actions = html`${openLink}
       <button type="button" class="btn sm primary" disabled=${busy || wait > 0} onClick=${run(() => Act.done(fresh(p)))}><${Icon} n="check" s=${14} />${doneLabel(task)}</button>`;
   }
-  return html`<article class=${'task' + (UI.flash === p.clientId + '/' + p.id ? ' flash' : '')} data-pkey=${p.clientId + '/' + p.id}>
+  return html`<article class=${'task' + (task.kind !== 'reply' && task.due < TODAY ? ' is-overdue' : '') + (UI.flash === p.clientId + '/' + p.id ? ' flash' : '')} data-pkey=${p.clientId + '/' + p.id}>
     <div class=${'task-icon ' + GROUP_TONE[g]}><${Icon} n=${icon} /></div>
     <div class="task-body">
       <div class="task-top">
@@ -378,19 +378,19 @@ function TodayView() {
   const activeFilters = (f.clientId && !UI.scope ? 1 : 0) + (f.listId ? 1 : 0) + (f.operatorId ? 1 : 0) + (af.period && af.period !== 'all' ? 1 : 0);
   const showFilters = filtersOpen || activeFilters > 0;
   const c = board.counts;
-  const g = f.group || 'all';
+  const g = f.group && f.group !== 'reply' ? f.group : 'all';
   const match = x => g === 'all' || (g === 'overdue' ? x.due < TODAY : x.group === g);
   const accounts = board.accounts.map(a => ({ a, tasks: a.tasks.filter(match) })).filter(x => x.tasks.length || (g === 'all' && x.a.overLimit.length));
-  const showReplies = (g === 'all' || g === 'reply') && board.replies.length > 0;
-  const todo = c.replies + c.overdue + c.dueToday;
+  const showReplies = tab === 'replies' && board.replies.length > 0;
+  const todo = c.overdue + c.dueToday;
   const total = c.doneToday + todo;
   const progress = total > 0 ? Math.round((c.doneToday / total) * 100) : 0;
   const noClients = Object.keys(data.clients).length === 0;
   const go = (t, patch) => setF(Object.assign({ tab: t }, patch || {}));
   const stat = (label, v, color, onClick, on) => html`<button type="button" class="stat" aria-pressed=${on ? 'true' : 'false'} onClick=${onClick}>
     <span class="k"><span class="dot" style=${{ background: color }}></span>${label}</span><span class="v">${fmtNum(v)}</span></button>`;
-  const types = [['all', 'All'], ['reply', 'Replies'], ['message', 'Messages'], ['invite', 'Invites'], ['touch', 'Touches'], ['reminder', 'Reminders'], ['overdue', 'Overdue']];
-  const tabs = [['todo', 'To do', todo], ['waiting', 'Waiting for acceptance', c.pending], ['upcoming', 'Upcoming', c.upcoming], ['done', 'Done today', c.doneToday]];
+  const types = [['all', 'All'], ['message', 'Messages'], ['invite', 'Invites'], ['touch', 'Touches'], ['reminder', 'Reminders'], ['overdue', 'Overdue']];
+  const tabs = [['todo', 'To do', todo], ['replies', 'Replies to log', c.replies], ['waiting', 'Waiting for acceptance', c.pending], ['upcoming', 'Upcoming', c.upcoming], ['done', 'Done today', c.doneToday]];
 
   return html`<div class="page">
     <header class="page-head">
@@ -414,7 +414,7 @@ function TodayView() {
 
     ${board.accounts.filter(a => a.overLimit.length > 0).map(a => html`<div class="note-box warn pause-banner" key=${'pause-' + a.key}><${Icon} n="pause" s=${14} /><span>${board.accounts.length > 1 ? html`<strong>${a.client.name}${a.sender ? ' · ' + a.sender.name : ''}:</strong> ` : ''}${pauseText(a)}</span></div>`)}
     <div class="stats">
-      ${stat('Replies waiting', c.replies, 'var(--reply)', () => go('todo', { group: g === 'reply' && tab === 'todo' ? 'all' : 'reply' }), tab === 'todo' && g === 'reply')}
+      ${stat('Replies to log', c.replies, 'var(--reply)', () => go('replies'), tab === 'replies')}
       ${stat('Overdue', c.overdue, 'var(--overdue)', () => go('todo', { group: g === 'overdue' && tab === 'todo' ? 'all' : 'overdue' }), tab === 'todo' && g === 'overdue')}
       ${stat('Due today', c.dueToday, 'var(--today)', () => go('todo', { group: 'all' }), false)}
       ${stat('Waiting for acceptance', c.pending, 'var(--info)', () => go('waiting'), tab === 'waiting')}
@@ -425,10 +425,10 @@ function TodayView() {
       <div class="progress-track"><div class="progress-fill" style=${{ width: progress + '%' }}></div></div>
       <span class="progress-text num">${c.doneToday} done · ${todo} to go</span>
     </div>
-    <p class="todo-math">To do ${todo} = ${c.replies} replies waiting + ${c.overdue} overdue + ${c.dueToday} due today. Waiting for acceptance is separate: those people are done until they accept.</p>
+    <p class="todo-math">To do ${todo} = ${c.overdue} overdue + ${c.dueToday} due today. Replies to log and Waiting for acceptance are kept in their own tabs.</p>
 
     <div class="tabs big" role="tablist">
-      ${tabs.map(([k, l, n]) => html`<button type="button" role="tab" key=${k} aria-selected=${tab === k ? 'true' : 'false'} onClick=${() => go(k)}>${l}<span class="n">${n}</span></button>`)}
+      ${tabs.map(([k, l, n]) => html`<button type="button" role="tab" key=${k} aria-selected=${tab === k ? 'true' : 'false'} onClick=${() => go(k)}>${l}<span class="n">${n}</span>${k === 'todo' && c.overdue > 0 && html`<span class="n overdue-n" title="Overdue, need to complete">${c.overdue} overdue</span>`}</button>`)}
     </div>
 
     <div class="toolbar">
@@ -448,18 +448,26 @@ function TodayView() {
 
     ${board.hiddenClients.length > 0 && html`<p class="muted" style="font-size:12.5px">${plural(board.hiddenClients.length, 'paused client')} hidden: ${board.hiddenClients.map(id => (data.clients[id] || {}).name).join(', ')}.</p>`}
 
-    ${tab === 'waiting' ? html`<${WaitingTab} board=${board} settings=${data.settings} />`
+    ${tab === 'replies' ? html`<div class="stack-lg">
+        <p class="todo-math">These people replied, so their sequence has stopped. Log what happened; the client takes it forward from there.</p>
+        ${board.replies.length ? html`<section class="panel acct">
+          <header class="acct-head"><div class="acct-title"><span class="pill tone-reply"><${Icon} n="reply" s=${12} />Replies to log</span><span class="muted">Click Log outcome and note what happened.</span></div></header>
+          ${board.replies.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
+          <${ShowMore} shown=${replyLimit} total=${board.replies.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
+        </section>` : html`<div class="panel"><${Empty} icon="check" title="No replies to log">Every reply has an outcome.</${Empty}></div>`}
+      </div>`
+      : tab === 'waiting' ? html`<${WaitingTab} board=${board} settings=${data.settings} />`
       : tab === 'upcoming' ? html`<${UpcomingTab} board=${board} />`
       : tab === 'done' ? html`<${DoneTab} data=${data} f=${f} />`
       : html`<div class="today-grid">
       <div class="stack-lg">
-        ${showReplies && html`<section class="panel acct">
-          <header class="acct-head"><div class="acct-title"><span class="pill tone-reply"><${Icon} n="reply" s=${12} />Replies waiting</span><span class="muted">Answer these first. The sequence has stopped for each of them.</span></div></header>
-          ${board.replies.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
-          <${ShowMore} shown=${replyLimit} total=${board.replies.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
-        </section>`}
+        ${c.overdue > 0 && html`<div class="overdue-banner" role="alert">
+          <${Icon} n="alert" s=${16} />
+          <span><strong>${plural(c.overdue, 'overdue task')}. Need to complete.</strong> These were due before today. Finish them first, or snooze them to a new date.</span>
+          ${g !== 'overdue' && html`<button type="button" class="btn sm" onClick=${() => setF({ group: 'overdue' })}>Show only overdue</button>`}
+        </div>`}
         ${accounts.map(x => html`<${AccountGroup} key=${x.a.key} a=${x.a} tasks=${x.tasks} />`)}
-        ${!showReplies && accounts.length === 0 && html`<div class="panel"><${Empty} icon="check" title=${g === 'all' ? 'All done for now' : 'Nothing of this type is due'}
+        ${accounts.length === 0 && html`<div class="panel"><${Empty} icon="check" title=${g === 'all' ? 'All done for now' : 'Nothing of this type is due'}
             action=${html`<div class="btn-row" style="justify-content:center">
               ${c.pending > 0 && html`<button type="button" class="btn" onClick=${() => go('waiting')}>Check ${plural(c.pending, 'pending invite')}</button>`}
               ${c.upcoming > 0 && html`<button type="button" class="btn" onClick=${() => go('upcoming')}>See upcoming</button>`}</div>`}>
