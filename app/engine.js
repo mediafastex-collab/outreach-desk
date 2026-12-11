@@ -118,7 +118,7 @@ function groupOf(type) { return (STEP_TYPES[type] || STEP_TYPES.task).group; }
 
 const STATUSES = {
   queued: { label: 'Not started', tone: 'neutral', open: true },
-  invited: { label: 'Invite pending', tone: 'info', open: true },
+  invited: { label: 'Waiting for acceptance', tone: 'info', open: true },
   active: { label: 'In sequence', tone: 'accent', open: true },
   replied: { label: 'Replied', tone: 'reply', open: true },
   interested: { label: 'Interested', tone: 'good', open: true },

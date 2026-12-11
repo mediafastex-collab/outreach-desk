@@ -425,6 +425,7 @@ function TodayView() {
       <div class="progress-track"><div class="progress-fill" style=${{ width: progress + '%' }}></div></div>
       <span class="progress-text num">${c.doneToday} done · ${todo} to go</span>
     </div>
+    <p class="todo-math">To do ${todo} = ${c.replies} replies waiting + ${c.overdue} overdue + ${c.dueToday} due today. Waiting for acceptance is separate: those people are done until they accept.</p>
 
     <div class="tabs big" role="tablist">
       ${tabs.map(([k, l, n]) => html`<button type="button" role="tab" key=${k} aria-selected=${tab === k ? 'true' : 'false'} onClick=${() => go(k)}>${l}<span class="n">${n}</span></button>`)}
@@ -679,12 +680,13 @@ function ReplyModal({ p: p0, mode, back }) {
   const [follow, setFollow] = useState(addDays(TODAY, 2));
   const [nurture, setNurture] = useState(addDays(TODAY, 30));
   const [meetingOn, setMeetingOn] = useState(addDays(TODAY, 3));
-  const [meetRemind, setMeetRemind] = useState(true);
+  const [meetRemind, setMeetRemind] = useState(false);
+  const [remind, setRemind] = useState(false);
   const options = [
     !isOutcome && { v: 'replied', label: 'I need to answer them', hint: 'Pinned to the top of Today until you log an outcome.' },
-    { v: 'interested', label: 'Interested', hint: 'Positive reply. Set when to follow up.' },
+    { v: 'interested', label: 'Interested', hint: 'Positive reply. The client takes it from here; no follow-up is set.' },
     { v: 'meeting', label: 'Meeting booked', hint: 'The goal. Counted in reports.' },
-    { v: 'nurture', label: 'Not now, follow up later', hint: 'Reminder on a date you pick.' },
+    { v: 'nurture', label: 'Not now / later', hint: 'Not interested right now. No follow-up unless you tick it below.' },
     { v: 'not_interested', label: 'Not interested', hint: 'Closes the prospect.' },
     isOutcome && { v: 'resume', label: 'Resume the sequence', hint: 'It was an auto-reply or out-of-office.' },
   ].filter(Boolean);
@@ -692,8 +694,9 @@ function ReplyModal({ p: p0, mode, back }) {
   const submit = async e => {
     if (e) e.preventDefault();
     const opts = {};
-    if (outcome === 'interested') { opts.followUpOn = follow; opts.followUpNote = 'Follow up on their interest'; }
-    if (outcome === 'nurture') { opts.followUpOn = nurture; opts.followUpNote = 'Check back in'; }
+    if (outcome === 'interested') { opts.followUpOn = remind ? follow : null; opts.followUpNote = remind ? 'Follow up on their interest' : ''; }
+    if (outcome === 'nurture') { opts.followUpOn = remind ? nurture : null; opts.followUpNote = remind ? 'Check back in' : ''; }
+    if (outcome === 'meeting' && !meetRemind) opts.followUpOn = null;
     if (outcome === 'meeting') { opts.meetingOn = meetingOn; if (meetRemind) { opts.followUpOn = meetingOn; opts.followUpNote = 'Meeting today. Confirm and send the agenda.'; } }
     if (outcome === 'not_interested' || outcome === 'meeting') { if (!meetRemind || outcome === 'not_interested') { opts.followUpOn = null; } }
     if (isOutcome && note.trim()) opts.note = note.trim();
@@ -712,7 +715,7 @@ function ReplyModal({ p: p0, mode, back }) {
           <button type="button" aria-pressed=${on === addDays(TODAY, -1) ? 'true' : 'false'} onClick=${() => setOn(addDays(TODAY, -1))}>Yesterday</button>
         </div></div>
       </div>`}
-      <label class="field"><span>${isOutcome ? 'Note (optional)' : 'What did they say? (optional)'}</span>
+      <label class="field"><span>${isOutcome ? 'What happened?' : 'What did they say?'} <span class="hint">optional, saved in their history and shown in reports</span></span>
         <textarea id="reply-note" class="textarea" style="min-height:64px" placeholder="Asked for pricing and a case study" value=${note} onInput=${e => setNote(e.target.value)}></textarea></label>
       <fieldset class="field" style="border:0;padding:0;margin:0">
         <span class="label">${isOutcome ? 'Outcome' : 'Where does this leave them?'}</span>
@@ -723,8 +726,9 @@ function ReplyModal({ p: p0, mode, back }) {
           </label>`)}
         </div>
       </fieldset>
-      ${outcome === 'interested' && html`<label class="field"><span>Follow up on</span><input id="reply-follow" type="date" class="input" value=${follow} onInput=${e => setFollow(e.target.value)} /></label>`}
-      ${outcome === 'nurture' && html`<label class="field"><span>Follow up on</span><input id="reply-nurture" type="date" class="input" value=${nurture} onInput=${e => setNurture(e.target.value)} /></label>`}
+      ${(outcome === 'interested' || outcome === 'nurture') && html`<label class="check"><input id="reply-remind" type="checkbox" checked=${remind} onChange=${e => setRemind(e.target.checked)} />Remind us to follow up (only if Fastex Media handles the next step)</label>`}
+      ${outcome === 'interested' && remind && html`<label class="field"><span>Follow up on</span><input id="reply-follow" type="date" class="input" value=${follow} onInput=${e => setFollow(e.target.value)} /></label>`}
+      ${outcome === 'nurture' && remind && html`<label class="field"><span>Follow up on</span><input id="reply-nurture" type="date" class="input" value=${nurture} onInput=${e => setNurture(e.target.value)} /></label>`}
       ${outcome === 'meeting' && html`<div class="fields">
         <label class="field"><span>Meeting date</span><input id="reply-meeting" type="date" class="input" value=${meetingOn} onInput=${e => setMeetingOn(e.target.value)} /></label>
         <label class="check" style="align-self:end"><input id="reply-meet-remind" type="checkbox" checked=${meetRemind} onChange=${e => setMeetRemind(e.target.checked)} />Remind me on the day</label>
