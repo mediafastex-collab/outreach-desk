@@ -141,7 +141,7 @@ const CLIENT_COLORS = 8;
 
 const TEMPLATE_VARS = [
   ['firstName', 'First name'], ['lastName', 'Last name'], ['fullName', 'Full name'], ['company', 'Company'],
-  ['position', 'Position'], ['title', 'Headline'], ['painPoint', 'Pain point'], ['country', 'Country'], ['location', 'Location'], ['senderFirstName', 'Sender first name'],
+  ['position', 'Position'], ['title', 'Headline'], ['inviteNote', 'Personal invite note'], ['followUpMessage', 'Personal follow-up message'], ['painPoint', 'Pain point'], ['country', 'Country'], ['location', 'Location'], ['senderFirstName', 'Sender first name'],
   ['senderName', 'Sender name'], ['clientName', 'Client'],
 ];
 
@@ -425,7 +425,7 @@ function templateValues(p, client, sender) {
   return {
     firstName: p.firstName, lastName: p.lastName, fullName: [p.firstName, p.lastName].filter(Boolean).join(' '),
     company: p.company, title: p.title, position: p.position || positionFromHeadline(p.title), location: p.location,
-    painPoint: p.painPoint, country: p.country,
+    painPoint: p.painPoint, country: p.country, inviteNote: p.inviteNote, followUpMessage: p.followUpMessage,
     senderName: sn, senderFirstName: sn.split(' ')[0], clientName: client && client.name,
   };
 }
@@ -854,6 +854,8 @@ function newProspect(f, ctx) {
     log: [entry('added', on, ctx.by, { note: ctx.source })],
     createdAt: nowTs(), updatedAt: nowTs(),
   };
+  /* Texts written for this one person; a sequence step uses them as {{inviteNote}} and {{followUpMessage}}. */
+  for (const k of ['inviteNote', 'followUpMessage']) { const t = String(f[k] || '').trim(); if (t) p[k] = t; }
   if (f.alreadyConnected && seq) {
     const c = connectIndex(seq);
     if (c !== -1) {
@@ -1294,15 +1296,17 @@ const IMPORT_FIELDS = [
   { key: 'company', label: 'Company', re: /company|organi[sz]ation|employer|account/i, not: /url|linkedin|website|domain|size|industry|id$/i },
   { key: 'location', label: 'Location / city', re: /location|city|region|geo/i },
   { key: 'country', label: 'Country', re: /country|nation/i },
-  { key: 'potential', label: 'Potential', re: /potential|priority|score|rating|fit/i },
+  { key: 'potential', label: 'Potential', re: /potential|priority|score|rating|fit/i, not: /why/i },
   { key: 'painPoint', label: 'Interest / pain point', re: /pain|interest|need|challenge/i },
+  { key: 'inviteNote', label: 'Personal invite note', re: /(connection|invite|invitation|connect)( request)? (note|message|text)/i, not: /length|count/i },
+  { key: 'followUpMessage', label: 'Personal follow-up message', re: /follow.?up (message|text|note)|first message|message 1/i, not: /length|count|date/i },
   { key: 'connectionDate', label: 'Connection date', re: /connection date|connected|invite|request|sent on|date sent/i },
   { key: 'lastInteraction', label: 'Last interaction', re: /last interaction|last contact|last touch|last activity|replied on/i },
   { key: 'nextFollowUp', label: 'Next follow-up', re: /next follow|follow.?up date|follow.?up on|next action/i },
   { key: 'status', label: 'Status', re: /^status$|stage|state/i },
   { key: 'email', label: 'Email', re: /e-?mail/i },
   { key: 'tags', label: 'Tags', re: /tag|segment|campaign|list/i },
-  { key: 'notes', label: 'Notes', re: /note|comment|icebreaker|personali[sz]/i },
+  { key: 'notes', label: 'Notes', re: /note|comment|icebreaker|personali[sz]|why they fit/i, not: /length|count/i },
 ];
 function guessMapping(header, rows) {
   const map = {};

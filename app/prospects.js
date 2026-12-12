@@ -357,7 +357,7 @@ function Timeline({ p, seq, data }) {
 }
 
 function DetailsForm({ p, data }) {
-  const init = () => ({ firstName: p.firstName || '', lastName: p.lastName || '', title: p.title || '', position: p.position || '', company: p.company || '', location: p.location || '', email: p.email || '', country: p.country || '', painPoint: p.painPoint || '', potential: p.potential || '', url: p.url || '', tags: (p.tags || []).join(', '), notes: p.notes || '', clientId: p.clientId, senderId: p.senderId || '' });
+  const init = () => ({ firstName: p.firstName || '', lastName: p.lastName || '', title: p.title || '', position: p.position || '', company: p.company || '', location: p.location || '', email: p.email || '', country: p.country || '', painPoint: p.painPoint || '', inviteNote: p.inviteNote || '', followUpMessage: p.followUpMessage || '', potential: p.potential || '', url: p.url || '', tags: (p.tags || []).join(', '), notes: p.notes || '', clientId: p.clientId, senderId: p.senderId || '' });
   const [v, setV] = useState(init);
   const [err, setErr] = useState('');
   useEffect(() => { setV(init()); setErr(''); }, [p.id, p.clientId]);
@@ -370,7 +370,7 @@ function DetailsForm({ p, data }) {
     const norm = normalizeLinkedIn(v.url);
     if (!norm) { setErr(checkLinkedIn(v.url).error); return; }
     if (!v.firstName.trim()) { setErr('First name is required.'); return; }
-    const patch = { firstName: v.firstName.trim(), lastName: v.lastName.trim(), title: v.title.trim(), position: v.position.trim(), company: v.company.trim(), location: v.location.trim(), email: v.email.trim(), country: v.country.trim(), painPoint: v.painPoint.trim(), potential: normPotential(v.potential), nameFromUrl: false, tags: v.tags.split(',').map(t => t.trim()).filter(Boolean), notes: v.notes.trim() };
+    const patch = { firstName: v.firstName.trim(), lastName: v.lastName.trim(), title: v.title.trim(), position: v.position.trim(), company: v.company.trim(), location: v.location.trim(), email: v.email.trim(), country: v.country.trim(), painPoint: v.painPoint.trim(), inviteNote: v.inviteNote.trim(), followUpMessage: v.followUpMessage.trim(), potential: normPotential(v.potential), nameFromUrl: false, tags: v.tags.split(',').map(t => t.trim()).filter(Boolean), notes: v.notes.trim() };
     if (norm.key !== p.urlKey) {
       const newId = prospectDocId(norm.key);
       if (findProspect(p.clientId, newId)) { setErr('Another prospect in this client already has that URL.'); return; }
@@ -395,6 +395,8 @@ function DetailsForm({ p, data }) {
       <label class="field"><span>Country</span><input id="d-country" class="input" list="country-list" value=${v.country} onInput=${set('country')} /></label>
       <label class="field"><span>Potential</span><${PotentialSelect} id="d-pot" value=${v.potential} onChange=${x => setV(Object.assign({}, v, { potential: x }))} /></label>
       <label class="field full"><span>Interest / pain point <span class="hint">usable in messages as {{painPoint}}</span></span><input id="d-pain" class="input" placeholder="e.g. Hiring sales reps is slow" value=${v.painPoint} onInput=${set('painPoint')} /></label>
+      <label class="field full"><span>Personal invite note <span class="hint">${v.inviteNote.length}/300 · used where a sequence step says ${'{{inviteNote}}'}</span></span><textarea id="d-invite-note" class="textarea" style="min-height:90px" value=${v.inviteNote} onInput=${set('inviteNote')}></textarea></label>
+      <label class="field full"><span>Personal follow-up message <span class="hint">used where a sequence step says ${'{{followUpMessage}}'}</span></span><textarea id="d-follow-msg" class="textarea" style="min-height:110px" value=${v.followUpMessage} onInput=${set('followUpMessage')}></textarea></label>
       <label class="field full"><span>LinkedIn URL</span><input id="d-url" class="input" value=${v.url} onInput=${set('url')} /></label>
       <label class="field"><span>Email</span><input id="d-email" class="input" type="email" value=${v.email} onInput=${set('email')} /></label>
       <label class="field"><span>Tags <span class="hint">comma separated</span></span><input id="d-tags" class="input" value=${v.tags} onInput=${set('tags')} /></label>
@@ -638,7 +640,7 @@ function buildImportRows(items, opts, data) {
       status: first ? 'new' : 'noname', line: it.line, elsewhere,
       fields: { norm, firstName: first, lastName: last, nameFromUrl, title: r.title || '', position: position || positionFromHeadline(r.title), company: opts.cleanCompany ? cleanCompany(company || companyFromHeadline(r.title)) : (company || companyFromHeadline(r.title) || ''), location: r.location || '', email: r.email || '',
         notes: [r.notes, extraNote].filter(Boolean).join(' · '), tags: Array.from(new Set(tags)),
-        country: r.country || '', potential: r.potential || '', painPoint: r.painPoint || '', status: r.status || '',
+        country: r.country || '', potential: r.potential || '', painPoint: r.painPoint || '', inviteNote: r.inviteNote || '', followUpMessage: r.followUpMessage || '', status: r.status || '',
         connectionDate: parseLooseDate(r.connectionDate, TODAY), lastInteraction: lastDate, nextFollowUp: parseLooseDate(r.nextFollowUp, TODAY) },
     });
   }
