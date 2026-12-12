@@ -142,7 +142,7 @@ function allPostsHtml(posts, client) {
 }
 
 /* ---------- report data ---------- */
-const STATUS_COLORS = { queued: '#D9D6D0', invited: '#C9C4BC', connected: '#F6C39E', active: '#E8874F', replied: '#C94A00', interested: '#FF6600', nurture: '#F0B27A', meeting: '#8A3200', not_interested: '#E8E5DF', finished: '#ECEAE5', withdrawn: '#F3F1ED', paused: '#E0DDD7' };
+const STATUS_COLORS = { queued: '#D9D6D0', invited: '#C9C4BC', connected: '#F6C39E', active: '#E8874F', replied: '#C94A00', shared: '#D98A5B', interested: '#FF6600', nurture: '#F0B27A', meeting: '#8A3200', not_interested: '#E8E5DF', finished: '#ECEAE5', withdrawn: '#F3F1ED', paused: '#E0DDD7' };
 function outreachReport(data, clientId, range) {
   const ps = data.prospects.filter(p => !clientId || p.clientId === clientId);
   const a = analyze(ps, range), pr = prevRange(range), prev = pr ? analyze(ps, pr) : null;

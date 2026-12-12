@@ -121,6 +121,7 @@ const STATUSES = {
   invited: { label: 'Waiting for acceptance', tone: 'info', open: true },
   active: { label: 'In sequence', tone: 'accent', open: true },
   replied: { label: 'Replied', tone: 'reply', open: true },
+  shared: { label: 'Shared with client', tone: 'info', open: true },
   interested: { label: 'Interested', tone: 'good', open: true },
   nurture: { label: 'Follow up later', tone: 'today', open: true },
   paused: { label: 'Paused', tone: 'neutral', open: true },
@@ -130,8 +131,8 @@ const STATUSES = {
   finished: { label: 'No reply', tone: 'muted', open: false },
   withdrawn: { label: 'Invite withdrawn', tone: 'muted', open: false },
 };
-const STATUS_ORDER = ['queued', 'invited', 'connected', 'active', 'replied', 'interested', 'nurture', 'meeting', 'not_interested', 'finished', 'withdrawn', 'paused'];
-const OUTCOMES = ['interested', 'meeting', 'nurture', 'not_interested'];
+const STATUS_ORDER = ['queued', 'invited', 'connected', 'active', 'replied', 'shared', 'interested', 'nurture', 'meeting', 'not_interested', 'finished', 'withdrawn', 'paused'];
+const OUTCOMES = ['shared', 'interested', 'meeting', 'nurture', 'not_interested'];
 
 const DEFAULT_SETTINGS = { agencyName: 'Fastex', team: [], workDays: [1, 2, 3, 4, 5], staleDays: 21, reminderTime: '09:30', pacingOn: true, pacingMin: 5, pacingMax: 20 };
 const PACING_FLOOR = 5;
@@ -552,6 +553,7 @@ function actSetStatus(p, seq, status, on, by, opts) {
   q.status = status;
   if ('followUpOn' in opts) { q.followUpOn = opts.followUpOn || null; q.followUpNote = opts.followUpNote || ''; }
   if (status === 'meeting' && opts.meetingOn) q.meetingOn = opts.meetingOn;
+  if (status === 'shared') q.sharedOn = on;
   q.closedOn = STATUSES[status] && !STATUSES[status].open ? on : null;
   q.snoozeUntil = null;
   q.log.push(entry('status', on, by, { from, to: status, note: opts.note }));
@@ -768,6 +770,7 @@ function mapStatusText(raw) {
   const s = String(raw || '').trim().toLowerCase();
   if (!s) return null;
   if (/not interested|no interest|rejected|declined|unsubscribe|^no$/.test(s)) return 'not_interested';
+  if (/shared|with client/.test(s)) return 'shared';
   if (/meeting|call booked|demo|booked|scheduled|won|client|closed/.test(s)) return 'meeting';
   if (/interested|hot|warm|positive/.test(s)) return 'interested';
   if (/later|nurture|not now|follow up later/.test(s)) return 'nurture';
@@ -816,7 +819,7 @@ function prospectFromRow(row, opts) {
     const on = L || conn || T;
     if (st === 'accepted' && p.status === 'invited') stamp(() => actAccept(p, seq, on, by), on);
     else if (st === 'replied' && p.status !== 'replied') stamp(() => actReply(p, seq, on, by, 'Status in spreadsheet: ' + row.status), on);
-    else if (['interested', 'meeting', 'not_interested', 'nurture', 'finished', 'withdrawn'].indexOf(st) !== -1) {
+    else if (['shared', 'interested', 'meeting', 'not_interested', 'nurture', 'finished', 'withdrawn'].indexOf(st) !== -1) {
       if (p.status !== 'replied' && st !== 'finished' && st !== 'withdrawn') stamp(() => actReply(p, seq, on, by, 'Status in spreadsheet: ' + row.status), on);
       stamp(() => actSetStatus(p, seq, st, on, by, { note: 'From spreadsheet' }), on);
     }
@@ -896,6 +899,8 @@ function prospectTasks(p, ctx) {
   const base = { p, client, sender, seq };
   if (p.status === 'replied') {
     out.push(Object.assign({ key: p.clientId + '/' + p.id + ':reply', kind: 'reply', group: 'reply', due: p.repliedOn || t }, base));
+  } else if (p.status === 'shared') {
+    out.push(Object.assign({ key: p.clientId + '/' + p.id + ':shared', kind: 'shared', group: 'shared', due: p.sharedOn || t }, base));
   } else if ((p.status === 'queued' || p.status === 'active') && seq) {
     const i = stepIndexOf(p, seq);
     if (i < seq.steps.length) {
@@ -980,7 +985,7 @@ function buildBoard(data, opts) {
   const ctx = { clients: data.clients, seqs: data.seqs, settings: data.settings, today: t };
   const usage = senderUsage(data.prospects, t);
   const accounts = new Map();
-  const replies = [], upcoming = [], hiddenClients = new Set();
+  const replies = [], shared = [], upcoming = [], hiddenClients = new Set();
   let doneToday = 0;
   const horizon = addDays(t, 14);
   function account(client, sender) {
@@ -1006,6 +1011,7 @@ function buildBoard(data, opts) {
     if (client.status && client.status !== 'active') { hiddenClients.add(client.id); continue; }
     for (const task of prospectTasks(p, ctx)) {
       if (task.kind === 'reply') { replies.push(task); continue; }
+      if (task.kind === 'shared') { shared.push(task); continue; }
       if (task.kind === 'pending') {
         const a = account(client, sender);
         a.pending.push(task);
@@ -1032,13 +1038,14 @@ function buildBoard(data, opts) {
   }
   list.sort((x, y) => byText(x.client.name, y.client.name) || byText(x.sender ? x.sender.name : '~', y.sender ? y.sender.name : '~'));
   replies.sort((x, y) => (x.due < y.due ? -1 : 1));
+  shared.sort((x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : byText(fullName(x.p), fullName(y.p))));
   const byDay = {};
   for (const x of upcoming) (byDay[x.due] || (byDay[x.due] = [])).push(x);
   const days = Object.keys(byDay).sort().map(d => ({ date: d, tasks: byDay[d] }));
   const open = replies.length + overdue + dueToday + stale;
   return {
-    today: t, replies, accounts: list, upcoming: days, hiddenClients: Array.from(hiddenClients),
-    counts: { replies: replies.length, overdue, dueToday, pending, stale, overLimit, doneToday, open, upcoming: upcoming.length },
+    today: t, replies, shared, accounts: list, upcoming: days, hiddenClients: Array.from(hiddenClients),
+    counts: { replies: replies.length, shared: shared.length, overdue, dueToday, pending, stale, overLimit, doneToday, open, upcoming: upcoming.length },
   };
 }
 
@@ -1049,6 +1056,7 @@ function nextAction(p, data, t) {
   const rem = tasks.find(x => x.kind === 'reminder');
   if (main) {
     if (main.kind === 'reply') return { text: 'Reply waiting since ' + relDay(main.due, t), tone: 'reply', due: main.due, task: main };
+    if (main.kind === 'shared') return { text: 'With client since ' + relDay(main.due, t), sub: 'Get their update', tone: 'info', due: main.due, task: main };
     if (main.kind === 'pending') return main.stale
       ? { text: 'Pending ' + main.pendingDays + ' days. Withdraw?', tone: 'overdue', due: main.due, task: main }
       : { text: 'Waiting for acceptance · ' + plural(main.pendingDays, 'day'), tone: 'info', due: main.due, task: main };

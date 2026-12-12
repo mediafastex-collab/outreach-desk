@@ -100,10 +100,11 @@ function ProspectsView() {
         onConfirm: run });
     } },
     { label: 'Mark accepted today', icon: 'userCheck', onSelect: () => { Act.bulk(selected.filter(p => p.status === 'invited'), p => actAccept(p, seqFor(p), TODAY, me()), n => plural(n, 'prospect') + ' marked accepted.'); clearSel(); } },
-    { label: 'Resume sequence', icon: 'play', onSelect: () => { Act.bulk(selected.filter(p => ['paused', 'replied', 'interested', 'nurture', 'connected'].indexOf(p.status) !== -1), p => actResume(p, seqFor(p), TODAY, me()), n => plural(n, 'prospect') + ' resumed.'); clearSel(); } },
+    { label: 'Resume sequence', icon: 'play', onSelect: () => { Act.bulk(selected.filter(p => ['paused', 'replied', 'shared', 'interested', 'nurture', 'connected'].indexOf(p.status) !== -1), p => actResume(p, seqFor(p), TODAY, me()), n => plural(n, 'prospect') + ' resumed.'); clearSel(); } },
     { label: 'Pause', icon: 'pause', onSelect: () => { Act.bulk(selected.filter(p => (STATUSES[p.status] || {}).open && p.status !== 'paused'), p => actSetStatus(p, seqFor(p), 'paused', TODAY, me(), {}), n => plural(n, 'prospect') + ' paused.'); clearSel(); } },
     { header: 'Outcome' },
-    { label: 'Interested', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'interested', TODAY, me(), { followUpOn: addDays(TODAY, 2), followUpNote: 'Follow up on their interest' }), n => plural(n, 'prospect') + ' marked interested.'); clearSel(); } },
+    { label: 'Shared with client', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'shared', TODAY, me(), { followUpOn: null }), n => plural(n, 'prospect') + ' marked shared with client.'); clearSel(); } },
+    { label: 'Interested', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'interested', TODAY, me(), { followUpOn: null }), n => plural(n, 'prospect') + ' marked interested.'); clearSel(); } },
     { label: 'Meeting booked', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'meeting', TODAY, me(), {}), n => plural(n, 'meeting') + ' logged.'); clearSel(); } },
     { label: 'Not interested', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'not_interested', TODAY, me(), { followUpOn: null }), n => plural(n, 'prospect') + ' closed.'); clearSel(); } },
     { label: 'No reply (close)', onSelect: () => { Act.bulk(selected, p => actSetStatus(p, seqFor(p), 'finished', TODAY, me(), {}), n => plural(n, 'prospect') + ' closed.'); clearSel(); } },
@@ -302,11 +303,11 @@ function NextCard({ p, data }) {
     return html`<div class="next-card"><div class="task-meta"><span class="what">Paused</span></div>
       <div class="btn-row"><button type="button" class="btn sm primary" disabled=${busy} onClick=${run(() => Act.resume(p))}><${Icon} n="play" s=${14} />Resume sequence</button>${replied}</div></div>`;
   }
-  if (p.status === 'interested' || p.status === 'nurture' || p.status === 'meeting') {
+  if (p.status === 'shared' || p.status === 'interested' || p.status === 'nurture' || p.status === 'meeting') {
     return html`<div class="next-card">
-      <div class="task-meta"><${StatusPill} status=${p.status} />${p.status === 'meeting' && p.meetingOn && html`<span class="pill tone-good">${fmtDay(p.meetingOn)}</span>`}</div>
+      <div class="task-meta"><${StatusPill} status=${p.status} />${p.status === 'shared' && p.sharedOn && html`<span class="muted">since ${fmtDay(p.sharedOn)}</span>`}${p.status === 'meeting' && p.meetingOn && html`<span class="pill tone-good">${fmtDay(p.meetingOn)}</span>`}</div>
       <div class="btn-row">
-        ${p.status !== 'meeting' && html`<button type="button" class="btn sm primary" onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Update outcome</button>`}
+        ${p.status !== 'meeting' && html`<button type="button" class="btn sm primary" onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />${p.status === 'shared' ? 'Log client update' : 'Update outcome'}</button>`}
         ${p.status === 'meeting' && html`<button type="button" class="btn sm" onClick=${() => UI.open('reply', { p, mode: 'outcome' })}>Change outcome</button>`}
         ${p.status !== 'meeting' && html`<button type="button" class="btn sm" disabled=${busy} onClick=${run(() => Act.resume(p))}><${Icon} n="play" s=${14} />Resume sequence</button>`}
       </div>

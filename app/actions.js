@@ -194,7 +194,7 @@ function taskMenuItems(task) {
   } else if (task.kind === 'reminder') {
     items.push({ label: 'Change date…', icon: 'calendar', onSelect: () => openReminder(p) });
     items.push({ label: 'They replied…', icon: 'reply', onSelect: () => UI.open('reply', { p }) });
-  } else if (task.kind === 'reply') {
+  } else if (task.kind === 'reply' || task.kind === 'shared') {
     items.push({ label: 'Resume sequence (out of office)', icon: 'play', onSelect: () => Act.resume(p) });
     items.push({ label: 'Set a reminder…', icon: 'bell', onSelect: () => openReminder(p) });
   } else if (task.kind === 'pending') {

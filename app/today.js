@@ -54,11 +54,12 @@ function TaskRow({ task, showClient }) {
   const isConnect = task.kind === 'step' && task.step.type === 'connect';
   const text = task.kind === 'step' ? String(task.text || '').trim() : '';
   const ph = text ? placeholders(text) : 0;
-  const lastReply = task.kind === 'reply' ? (p.log || []).slice().reverse().find(e => e.kind === 'replied') : null;
+  const lastReply = task.kind === 'reply' || task.kind === 'shared' ? (p.log || []).slice().reverse().find(e => e.kind === 'replied') : null;
   let label;
   if (task.kind === 'step') label = task.title;
   else if (task.kind === 'reply') label = 'Replied ' + relDay(task.due, TODAY) + (p.replyAfter ? ' after ' + p.replyAfter.toLowerCase() : '');
   else if (task.kind === 'reminder') label = 'Reminder';
+  else if (task.kind === 'shared') label = 'Shared with client ' + relDay(task.due, TODAY);
   const openLink = wait > 0 ? html`<button type="button" class="btn sm" disabled title="Short pause between sends on this account"><${Icon} n="clock" s=${14} />Wait ${wait}s</button>` : html`<a class="btn sm" href=${p.url} target="_blank" rel="noopener noreferrer"
       onClick=${text ? () => copyText(text, 'Message copied') : undefined}
       title=${text ? 'Copies the message, then opens their profile' : 'Open their LinkedIn profile'}>
@@ -67,6 +68,9 @@ function TaskRow({ task, showClient }) {
   if (task.kind === 'reply') {
     actions = html`${openLink}
       <button type="button" class="btn sm primary" disabled=${busy} onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Log outcome</button>`;
+  } else if (task.kind === 'shared') {
+    actions = html`${openLink}
+      ${!isClientUser() && html`<button type="button" class="btn sm primary" disabled=${busy} onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Log client update</button>`}`;
   } else if (task.kind === 'reminder') {
     actions = html`${openLink}
       <button type="button" class="btn sm primary" disabled=${busy} onClick=${run(() => Act.reminderDone(fresh(p)))}><${Icon} n="check" s=${14} />Done</button>`;
@@ -74,7 +78,7 @@ function TaskRow({ task, showClient }) {
     actions = html`${openLink}
       <button type="button" class="btn sm primary" disabled=${busy || wait > 0} onClick=${run(() => Act.done(fresh(p)))}><${Icon} n="check" s=${14} />${doneLabel(task)}</button>`;
   }
-  return html`<article class=${'task' + (task.kind !== 'reply' && task.due < TODAY ? ' is-overdue' : '') + (UI.flash === p.clientId + '/' + p.id ? ' flash' : '')} data-pkey=${p.clientId + '/' + p.id}>
+  return html`<article class=${'task' + (task.kind !== 'reply' && task.kind !== 'shared' && task.due < TODAY ? ' is-overdue' : '') + (UI.flash === p.clientId + '/' + p.id ? ' flash' : '')} data-pkey=${p.clientId + '/' + p.id}>
     <div class=${'task-icon ' + GROUP_TONE[g]}><${Icon} n=${icon} /></div>
     <div class="task-body">
       <div class="task-top">
@@ -86,7 +90,7 @@ function TaskRow({ task, showClient }) {
         ${showClient && html`<${ClientChip} client=${task.client} />`}
         ${p.potential && p.potential !== 'low' && html`<${PotentialPill} v=${p.potential} />`}
         <span class="task-step">${label}</span>
-        ${task.kind !== 'reply' && (task.due < TODAY || task.time) && html`<${Due} due=${task.due} time=${task.time} />`}
+        ${task.kind !== 'reply' && task.kind !== 'shared' && (task.due < TODAY || task.time) && html`<${Due} due=${task.due} time=${task.time} />`}
         ${task.missing && task.missing.length > 0 && html`<span class="pill tone-overdue" title="These fields are empty on the prospect">Missing ${task.missing.join(', ')}</span>`}
         ${ph > 0 && html`<span class="pill tone-today" title="Replace the [bracketed] text before sending">${plural(ph, 'placeholder')} to edit</span>`}
         ${isConnect && text && html`<${Chars} text=${text} connect=${true} />`}
@@ -95,7 +99,7 @@ function TaskRow({ task, showClient }) {
       ${task.kind === 'step' && html`<${Journey} p=${p} seq=${task.seq} />`}
       ${text && html`<button type="button" class=${'task-msg' + (open ? '' : ' clamp')} aria-expanded=${open ? 'true' : 'false'} title=${open ? 'Collapse' : 'Show the full message'} onClick=${() => setOpen(!open)}><span class="mt"><${MsgText} text=${text} /></span></button>`}
       ${task.kind === 'step' && !text && task.step.type !== 'connect' && html`<p class="task-note">${(STEP_TYPES[task.step.type] || STEP_TYPES.task).verb}.</p>`}
-      ${task.kind === 'reply' && lastReply && lastReply.note && html`<p class="task-note">“${lastReply.note}”</p>`}
+      ${lastReply && lastReply.note && html`<p class="task-note">“${lastReply.note}”</p>`}
       ${task.kind === 'reminder' && html`<p class="task-note">${task.note || 'Follow up with ' + (p.firstName || 'them') + '.'}</p>`}
     </div>
     <div class="task-actions">
@@ -390,7 +394,7 @@ function TodayView() {
   const stat = (label, v, color, onClick, on) => html`<button type="button" class="stat" aria-pressed=${on ? 'true' : 'false'} onClick=${onClick}>
     <span class="k"><span class="dot" style=${{ background: color }}></span>${label}</span><span class="v">${fmtNum(v)}</span></button>`;
   const types = [['all', 'All'], ['message', 'Messages'], ['invite', 'Invites'], ['touch', 'Touches'], ['reminder', 'Reminders'], ['overdue', 'Overdue']];
-  const tabs = [['todo', 'To do', todo], ['replies', 'Replies to log', c.replies], ['waiting', 'Waiting for acceptance', c.pending], ['upcoming', 'Upcoming', c.upcoming], ['done', 'Done today', c.doneToday]];
+  const tabs = [['todo', 'To do', todo], ['replies', 'Replies to log', c.replies], ['shared', 'With client', c.shared], ['waiting', 'Waiting for acceptance', c.pending], ['upcoming', 'Upcoming', c.upcoming], ['done', 'Done today', c.doneToday]];
 
   return html`<div class="page">
     <header class="page-head">
@@ -425,7 +429,7 @@ function TodayView() {
       <div class="progress-track"><div class="progress-fill" style=${{ width: progress + '%' }}></div></div>
       <span class="progress-text num">${c.doneToday} done · ${todo} to go</span>
     </div>
-    <p class="todo-math">To do ${todo} = ${c.overdue} overdue + ${c.dueToday} due today. Replies to log and Waiting for acceptance are kept in their own tabs.</p>
+    <p class="todo-math">To do ${todo} = ${c.overdue} overdue + ${c.dueToday} due today. Replies to log, With client and Waiting for acceptance are kept in their own tabs.</p>
 
     <div class="tabs big" role="tablist">
       ${tabs.map(([k, l, n]) => html`<button type="button" role="tab" key=${k} aria-selected=${tab === k ? 'true' : 'false'} onClick=${() => go(k)}>${l}<span class="n">${n}</span>${k === 'todo' && c.overdue > 0 && html`<span class="n overdue-n" title="Overdue, need to complete">${c.overdue} overdue</span>`}</button>`)}
@@ -455,6 +459,14 @@ function TodayView() {
           ${board.replies.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
           <${ShowMore} shown=${replyLimit} total=${board.replies.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
         </section>` : html`<div class="panel"><${Empty} icon="check" title="No replies to log">Every reply has an outcome.</${Empty}></div>`}
+      </div>`
+      : tab === 'shared' ? html`<div class="stack-lg">
+        <p class="todo-math">Leads you passed to the client, oldest first. Ask the client for an update, then log if they are interested or not.</p>
+        ${board.shared.length ? html`<section class="panel acct">
+          <header class="acct-head"><div class="acct-title"><span class="pill tone-info"><${Icon} n="briefcase" s=${12} />Shared with client</span><span class="muted">Waiting for the client's update.</span></div></header>
+          ${board.shared.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
+          <${ShowMore} shown=${replyLimit} total=${board.shared.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
+        </section>` : html`<div class="panel"><${Empty} icon="briefcase" title="No leads with the client">When you log a reply as "Lead shared with client", it waits here until you log the client's update.</${Empty}></div>`}
       </div>`
       : tab === 'waiting' ? html`<${WaitingTab} board=${board} settings=${data.settings} />`
       : tab === 'upcoming' ? html`<${UpcomingTab} board=${board} />`
@@ -682,6 +694,7 @@ function RunModal({ accountKey }) {
 function ReplyModal({ p: p0, mode, back }) {
   const p = fresh(p0);
   const isOutcome = mode === 'outcome';
+  const fromClient = isOutcome && p.status === 'shared';
   const [on, setOn] = useState(TODAY);
   const [note, setNote] = useState('');
   const [outcome, setOutcome] = useState(isOutcome ? 'interested' : 'replied');
@@ -691,7 +704,8 @@ function ReplyModal({ p: p0, mode, back }) {
   const [meetRemind, setMeetRemind] = useState(false);
   const [remind, setRemind] = useState(false);
   const options = [
-    !isOutcome && { v: 'replied', label: 'I need to answer them', hint: 'Pinned to the top of Today until you log an outcome.' },
+    !isOutcome && { v: 'replied', label: 'I need to answer them', hint: 'Stays in Replies to log until you log an outcome.' },
+    !fromClient && { v: 'shared', label: 'Lead shared with client', hint: 'Waits in the With client tab until you log their update.' },
     { v: 'interested', label: 'Interested', hint: 'Positive reply. The client takes it from here; no follow-up is set.' },
     { v: 'meeting', label: 'Meeting booked', hint: 'The goal. Counted in reports.' },
     { v: 'nurture', label: 'Not now / later', hint: 'Not interested right now. No follow-up unless you tick it below.' },
@@ -706,6 +720,7 @@ function ReplyModal({ p: p0, mode, back }) {
     if (outcome === 'nurture') { opts.followUpOn = remind ? nurture : null; opts.followUpNote = remind ? 'Check back in' : ''; }
     if (outcome === 'meeting' && !meetRemind) opts.followUpOn = null;
     if (outcome === 'meeting') { opts.meetingOn = meetingOn; if (meetRemind) { opts.followUpOn = meetingOn; opts.followUpNote = 'Meeting today. Confirm and send the agenda.'; } }
+    if (outcome === 'shared') opts.followUpOn = null;
     if (outcome === 'not_interested' || outcome === 'meeting') { if (!meetRemind || outcome === 'not_interested') { opts.followUpOn = null; } }
     if (isOutcome && note.trim()) opts.note = note.trim();
     finish();
@@ -713,7 +728,7 @@ function ReplyModal({ p: p0, mode, back }) {
     else if (isOutcome) await Act.outcome(p, outcome, opts);
     else await Act.reply(p, on, note.trim(), outcome, opts);
   };
-  return html`<${Modal} title=${isOutcome ? 'Log the outcome' : 'Log a reply'} sub=${fullName(p) + (p.company ? ' · ' + p.company : '')} onClose=${finish}
+  return html`<${Modal} title=${fromClient ? 'Log client update' : isOutcome ? 'Log the outcome' : 'Log a reply'} sub=${fullName(p) + (p.company ? ' · ' + p.company : '')} onClose=${finish}
     foot=${html`<button type="button" class="btn" onClick=${finish}>Cancel</button><button type="submit" form="reply-form" class="btn primary">Save</button>`}>
     <form id="reply-form" class="stack" onSubmit=${submit}>
       ${!isOutcome && html`<div class="fields">
@@ -723,7 +738,7 @@ function ReplyModal({ p: p0, mode, back }) {
           <button type="button" aria-pressed=${on === addDays(TODAY, -1) ? 'true' : 'false'} onClick=${() => setOn(addDays(TODAY, -1))}>Yesterday</button>
         </div></div>
       </div>`}
-      <label class="field"><span>${isOutcome ? 'What happened?' : 'What did they say?'} <span class="hint">optional, saved in their history and shown in reports</span></span>
+      <label class="field"><span>${fromClient ? 'What did the client say?' : isOutcome ? 'What happened?' : 'What did they say?'} <span class="hint">optional, saved in their history</span></span>
         <textarea id="reply-note" class="textarea" style="min-height:64px" placeholder="Asked for pricing and a case study" value=${note} onInput=${e => setNote(e.target.value)}></textarea></label>
       <fieldset class="field" style="border:0;padding:0;margin:0">
         <span class="label">${isOutcome ? 'Outcome' : 'Where does this leave them?'}</span>

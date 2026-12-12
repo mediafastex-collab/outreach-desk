@@ -122,8 +122,8 @@ function Icon({ n, s }) {
   const size = s || 16;
   return html`<svg class="ic" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[n] || '' }}></svg>`;
 }
-const GROUP_ICON = { reply: 'reply', message: 'message', invite: 'userPlus', touch: 'eye', reminder: 'bell', pending: 'clock' };
-const GROUP_TONE = { reply: 'tone-reply', message: 'tone-accent', invite: 'tone-info', touch: 'tone-neutral', reminder: 'tone-today', pending: 'tone-info' };
+const GROUP_ICON = { reply: 'reply', shared: 'briefcase', message: 'message', invite: 'userPlus', touch: 'eye', reminder: 'bell', pending: 'clock' };
+const GROUP_TONE = { reply: 'tone-reply', shared: 'tone-info', message: 'tone-accent', invite: 'tone-info', touch: 'tone-neutral', reminder: 'tone-today', pending: 'tone-info' };
 
 /* ---------- small pieces ---------- */
 function StatusPill({ status }) {
