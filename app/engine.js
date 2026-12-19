@@ -903,7 +903,7 @@ function prospectTasks(p, ctx) {
     out.push(Object.assign({ key: p.clientId + '/' + p.id + ':reply', kind: 'reply', group: 'reply', due: p.repliedOn || t }, base));
   } else if (p.status === 'shared') {
     out.push(Object.assign({ key: p.clientId + '/' + p.id + ':shared', kind: 'shared', group: 'shared', due: p.sharedOn || t }, base));
-  } else if ((p.status === 'queued' || p.status === 'active') && seq) {
+  } else if ((p.status === 'queued' || p.status === 'active') && seq && !seq.paused) {
     const i = stepIndexOf(p, seq);
     if (i < seq.steps.length) {
       const step = seq.steps[i];
@@ -1065,6 +1065,8 @@ function nextAction(p, data, t) {
     const di = dueInfo(main.due, t, main.time);
     return { text: stepShort(main.seq, main.idx), sub: di.text, tone: di.tone, due: main.due, task: main };
   }
+  const sq = data.seqs[p.sequenceId];
+  if (sq && sq.paused && (p.status === 'queued' || p.status === 'active')) return { text: 'Sequence paused', sub: sq.name, tone: 'neutral', due: null, task: null };
   if (rem) { const di = dueInfo(rem.due, t, rem.time); return { text: 'Reminder' + (rem.note ? ': ' + rem.note : ''), sub: di.text, tone: di.tone, due: rem.due, task: rem }; }
   return null;
 }

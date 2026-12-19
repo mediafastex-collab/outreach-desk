@@ -368,10 +368,32 @@ function SequenceEditor({ seq, data }) {
   };
   const del = () => UI.open('confirm', { title: 'Delete ' + seq.name + '?', danger: true, confirmLabel: 'Delete', body: 'Nobody uses this sequence, so it is safe to delete.', onConfirm: async () => { if (await W.deleteSequence(seq)) { UI.set({ seqSelected: null }); UI.toast('Sequence deleted.'); } } });
   const ro = !can('sequences', seq.clientId || null);
+  const togglePause = async () => {
+    if (!W.guard()) return;
+    const on = !seq.paused;
+    if (await W.saveSequence(Object.assign({}, seq, { paused: on, pausedOn: on ? TODAY : null, updatedAt: nowTs() })))
+      UI.toast(on ? 'Sequence paused. Its invites and messages leave Today until you resume it.' : 'Sequence resumed. Its invites and messages are back in Today.');
+  };
+  const exportSeq = () => {
+    const rows = [['Step', 'Type', 'When', 'Label', 'Send time', 'Message', 'Variant B']];
+    d.steps.forEach((st, i) => rows.push([i + 1, (STEP_TYPES[st.type] || STEP_TYPES.task).name, dayOf(i).replace('*', ' after acceptance'), st.label || '', st.time || '', st.template || '', st.templateB || '']));
+    const slug = String(d.name || 'sequence').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    saveFile(slug + '.csv', toCSV(rows));
+  };
+  const statusBar = () => html`<div class=${'seq-status ' + (seq.archived ? 'is-archived' : seq.paused ? 'is-paused' : openUsers.length ? 'is-active' : 'is-idle')}>
+    <span class="dot"></span>
+    <span class="t">${seq.archived ? html`<strong>Archived.</strong> People already in it keep going.`
+      : seq.paused ? html`<strong>Paused${seq.pausedOn ? ' since ' + fmtDay(seq.pausedOn) : ''}.</strong> ${plural(openUsers.length, 'person', 'people')} on hold: their invites and messages stay out of Today until you resume.`
+      : openUsers.length ? html`<strong>Active.</strong> ${plural(openUsers.length, 'person', 'people')} moving through it now.`
+      : html`<strong>Active, nobody in it yet.</strong> Add people to a list that uses it.`}</span>
+    ${!ro && !seq.archived && html`<button type="button" class=${'btn sm' + (seq.paused ? ' primary' : '')} onClick=${togglePause}><${Icon} n=${seq.paused ? 'play' : 'pause'} s=${14} />${seq.paused ? 'Resume sequence' : 'Pause sequence'}</button>`}
+    ${!isClientUser() && html`<button type="button" class="btn sm" onClick=${exportSeq}><${Icon} n="download" s=${14} />Export</button>`}
+  </div>`;
   return editorBody();
   function editorBody() {
   if (ro) return html`<div class="stack-lg">
     <div class="panel panel-pad stack">
+      ${statusBar()}
       <h3 style="font-size:20px">${d.name}</h3>
       ${d.description && html`<p class="soft">${d.description}</p>`}
       <div class="seq-summary">
@@ -397,6 +419,7 @@ function SequenceEditor({ seq, data }) {
   const usedBy = Object.values(data.clients).flatMap(c => (c.lists || []).filter(l => l.sequenceId === seq.id).map(l => c.name + ' · ' + l.name));
   return html`<div class="stack-lg">
     <div class="panel panel-pad stack">
+      ${statusBar()}
       ${!seq.clientId && html`<p class="muted" style="font-size:12.5px"><${Icon} n="list" s=${13} /> ${usedBy.length ? 'Lists using this sequence: ' + usedBy.join(', ') + '.' : 'Shared template: copy it for a client to attach it to their lists.'}</p>`}
       <div class="seq-summary">
         <div><span class="k">Steps</span><span class="v">${d.steps.length}</span></div>
@@ -540,7 +563,7 @@ function SequencesView() {
   const clientsWithout = Object.values(data.clients).filter(c => c.status !== 'archived' && !all.some(s => s.clientId === c.id));
   return html`<div class="page">
     <header class="page-head">
-      <div><p class="eyebrow">${plural(all.filter(s => !s.archived).length, 'sequence')} · ${plural(all.filter(s => s.clientId && !s.archived).length, 'client-specific')}</p><h1>Sequences</h1>
+      <div><p class="eyebrow">${plural(all.filter(s => !s.archived).length, 'sequence')} · ${all.filter(s => !s.archived && !s.paused && counts[s.id]).length} active · ${all.filter(s => !s.archived && s.paused).length} paused</p><h1>Sequences</h1>
         <p class="lede">The steps each prospect goes through. Click a step to change it.</p></div>
       <div class="head-actions"><${HelpButton} view="sequences" /><button type="button" class="btn primary" onClick=${() => UI.open('newSeq', { clientId: scope && scope[0] !== '_' ? scope : '' })}><${Icon} n="plus" s=${14} />New sequence</button></div>
     </header>
@@ -567,7 +590,7 @@ function SequencesView() {
             ${g.client && html`<button type="button" class="btn sm ghost icon" title=${'New sequence for ' + g.client.name} aria-label=${'New sequence for ' + g.client.name} onClick=${() => UI.open('newSeq', { clientId: g.client.id })}><${Icon} n="plus" s=${13} /></button>`}</div>
           ${g.items.map(s => html`<button type="button" key=${s.id} class="seq-item" aria-current=${sel && sel.id === s.id ? 'true' : 'false'} onClick=${() => UI.set({ seqSelected: s.id })}>
             <span class="n">${s.name}${g.client && g.client.defaultSequenceId === s.id ? html` <span class="pill tone-accent" style="height:18px">default</span>` : ''}</span>
-            <span class="m">${plural(s.steps.length, 'step')} · ${counts[s.id] || 0} in progress${s.archived ? ' · archived' : ''}</span>
+            <span class="m">${s.archived ? html`<span class="seq-tag is-archived">Archived</span>` : s.paused ? html`<span class="seq-tag is-paused">Paused</span>` : counts[s.id] ? html`<span class="seq-tag is-active">Active</span>` : html`<span class="seq-tag is-idle">Not in use</span>`} ${plural(s.steps.length, 'step')} · ${counts[s.id] || 0} in progress</span>
           </button>`)}
         </div>`)}
       </nav>
