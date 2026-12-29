@@ -118,6 +118,7 @@ function HttpBackend(opts) {
     } catch (e) { throw { code: 'unavailable', message: 'Network error' }; }
     if (r.status === 401) { if (opts.onAuthFail) opts.onAuthFail(); throw { code: 'invalid_argument', message: 'Signed out' }; }
     if (r.status === 403) throw { code: 'permission_denied', message: 'Not allowed' };
+    if (r.status === 409) throw { code: 'conflict', message: 'Changed meanwhile' };
     if (r.status === 413) throw { code: 'quota_exceeded', message: 'Too large' };
     if (!r.ok) throw { code: r.status >= 500 ? 'unavailable' : 'invalid_argument', message: 'HTTP ' + r.status };
     return r.json();
@@ -208,6 +209,12 @@ function HttpBackend(opts) {
       return write(path, () => api('DELETE', 'doc?path=' + encodeURIComponent(path)), () => { delete docs[path]; });
     },
     has(path) { return path in docs; },
+    /* A client login answering one lead. The server makes the change and sends the record back. */
+    async clientUpdate(path, body) {
+      const res = await api('POST', 'client-update', Object.assign({ path }, body));
+      apply([{ path, updated: res.updated, data: res.data }]).forEach(notify);
+      return res;
+    },
     async batch(puts, dels) {
       const res = await api('POST', 'batch', { puts: puts || [], dels: dels || [] });
       setTimeout(sync, 500);

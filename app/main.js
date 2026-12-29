@@ -21,6 +21,7 @@ const MODALS = {
   accept: p => html`<${AcceptanceModal} accountKey=${p.key} />`,
   run: p => html`<${RunModal} accountKey=${p.key} />`,
   reply: p => html`<${ReplyModal} p=${p.p} mode=${p.mode} back=${p.back} />`,
+  clientUpdate: p => html`<${ClientUpdateModal} p=${p.p} />`,
   withdraw: p => html`<${WithdrawModal} p=${p.p} />`,
   changeSeq: p => html`<${ChangeSequenceModal} ps=${p.ps} />`,
   newSeq: p => html`<${NewSequenceModal} clientId=${p.clientId} />`,
@@ -293,7 +294,7 @@ function Banners() {
       <button type="button" class="btn sm ghost" onClick=${() => { pref('hideLocalBanner', true); setHideLocal(true); }}>Got it</button></div>`);
   }
   if (Store.readOnly && !Store.demoOn) {
-    out.push(html`<div class="banner ro" key="ro"><${Icon} n="info" /><p><strong>View only.</strong> ${Store.user ? (Store.user.role === 'client' ? 'You can see everything for your account, but changes are made by the Fastex Media team.' : 'Your role is Viewer. Ask an admin if you need to log activity.') : 'Ask the owner for edit access to log activity here.'}</p></div>`);
+    out.push(html`<div class="banner ro" key="ro"><${Icon} n="info" /><p><strong>View only.</strong> ${Store.user ? (Store.user.role === 'client' ? 'You can see everything for your account. The one thing to fill in: your update on the leads we share with you.' : 'Your role is Viewer. Ask an admin if you need to log activity.') : 'Ask the owner for edit access to log activity here.'}</p></div>`);
   }
   if (!out.length) return null;
   return html`<div class="banners">${out}</div>`;

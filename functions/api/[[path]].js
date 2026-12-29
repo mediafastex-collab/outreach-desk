@@ -17,8 +17,12 @@
      PUT    /api/doc?path=<path>              → create or replace one document
      DELETE /api/doc?path=<path>              → delete one document
      POST   /api/batch                        → { puts: [{path, data}], dels: [path] } up to 100 at once
+     POST   /api/client-update                → client logins only: { path, status, note, meetingOn, on } answers one lead shared with them,
+                                                or { path, undo: true } takes back their own last answer
+     GET    /api/backups                      → admins: the daily backups kept
+     GET    /api/backups/<day>?after=<path>   → admins: one page of that day's records
 
-   Roles: admin (everything, users, settings) · manager (clients, sequences, deleting prospects) · client (read only, only the clients picked for it)
+   Roles: admin (everything, users, settings) · manager (clients, sequences, deleting prospects) · client (read only for the clients picked for it, except answering leads shared with them)
           · member (work prospects: add, edit, log activity) · viewer (read only).
    A user's "clients" is null for all clients, or a list of client ids they may see and change.
 
@@ -28,6 +32,7 @@
 const PATH_RE = /^(meta|clients|sequences)\/[A-Za-z0-9_\-.~:@+]{1,200}$|^clients\/[A-Za-z0-9_\-.~:@+]{1,200}\/(prospects|posts)\/[A-Za-z0-9_\-.~:@+]{1,200}$/;
 const MAX_DOC = 262144;
 const PAGE = 2000;
+const BACKUP_DAYS = 30, BACKUP_PAGE = 1000;
 const SESSION_DAYS = 30;
 const COOKIE = 'od_session';
 const ROLES = ['admin', 'manager', 'member', 'viewer', 'client'];
@@ -51,6 +56,8 @@ async function ensureTables(db) {
     db.prepare('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)'),
     db.prepare('CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)'),
     db.prepare('CREATE TABLE IF NOT EXISTS login_fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL, first_at INTEGER NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS backups (day TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS doc_backups (path TEXT NOT NULL, day TEXT NOT NULL, data TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (path, day)) WITHOUT ROWID'),
   ]);
   ready = true;
 }
@@ -173,6 +180,72 @@ function putStmt(db, path, text, now) {
 }
 function delStmt(db, path, now) {
   return db.prepare('INSERT INTO docs (path, data, updated_at, deleted) VALUES (?1, NULL, ?2, 1) ON CONFLICT(path) DO UPDATE SET data = NULL, updated_at = excluded.updated_at, deleted = 1').bind(path, now);
+}
+/* ---------- daily backup ----------
+   The first visit of each day (India time) saves a copy of everything that changed since the last one, so any of the
+   last BACKUP_DAYS days can be rebuilt. The day is the primary key: if two visits race, the second batch fails whole. */
+const dayInIndia = ms => new Date(ms + 330 * 60000).toISOString().slice(0, 10);
+let backupDay = '', backupRetry = 0;
+async function dailyBackup(db) {
+  const now = Date.now(), day = dayInIndia(now);
+  if (backupDay === day || now < backupRetry) return;
+  backupRetry = now + 5 * 60000;
+  try {
+    const last = await db.prepare('SELECT day, at FROM backups ORDER BY day DESC LIMIT 1').first();
+    if (last && last.day >= day) { backupDay = day; return; }
+    const since = last ? last.at - 10 * 60000 : -1, cutoff = dayInIndia(now - BACKUP_DAYS * 86400000);
+    await db.batch([
+      db.prepare('INSERT INTO backups (day, at, n) SELECT ?1, ?2, COUNT(*) FROM docs WHERE deleted = 0').bind(day, now),
+      db.prepare('INSERT INTO doc_backups (path, day, data, updated_at, deleted) SELECT path, ?1, data, updated_at, deleted FROM docs WHERE updated_at > ?2 AND (deleted = 0 OR ?2 >= 0)').bind(day, since),
+      db.prepare('DELETE FROM doc_backups WHERE day < ?1 AND EXISTS (SELECT 1 FROM doc_backups n WHERE n.path = doc_backups.path AND n.day > doc_backups.day AND n.day <= ?1)').bind(cutoff),
+      db.prepare('DELETE FROM backups WHERE day < ?1').bind(cutoff),
+    ]);
+    backupDay = day;
+  } catch (e) { console.error('daily backup failed', e && e.message); }
+}
+
+/* ---------- a client answers a lead that was shared with them ----------
+   The only change a client login can make. The server builds it, so nothing else in the record can be altered. */
+const CLIENT_ANSWERS = ['interested', 'not_interested', 'meeting'];
+const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
+async function clientUpdate(db, me, b) {
+  const path = String((b && b.path) || '');
+  if (!/^clients\/[^/]+\/prospects\/[^/]+$/.test(path) || !PATH_RE.test(path)) return json({ error: 'bad_path' }, 400);
+  if (me.role !== 'client' || !hasClient(me, clientOfPath(path))) return json({ error: 'forbidden' }, 403);
+  const row = await db.prepare('SELECT data, updated_at FROM docs WHERE path = ?1 AND deleted = 0').bind(path).first();
+  if (!row) return json({ error: 'not_found' }, 404);
+  const p = JSON.parse(row.data), now = Date.now();
+  const log = Array.isArray(p.log) ? p.log : [];
+  if (b.undo) {
+    const e = log[log.length - 1];
+    if (!e || e.kind !== 'status' || e.uid !== me.id || e.from !== 'shared' || p.status !== e.to) return json({ error: 'conflict' }, 409);
+    p.log = log.slice(0, -1);
+    p.status = 'shared'; p.closedOn = null;
+    if (e.to === 'meeting') p.meetingOn = e.oldMeetingOn || null;
+  } else {
+    if (CLIENT_ANSWERS.indexOf(b.status) === -1) return json({ error: 'bad_status' }, 400);
+    if (p.status !== 'shared') return json({ error: 'conflict' }, 409);
+    // The day on the person's own calendar, as long as it is today somewhere; otherwise India's today.
+    const on = isDay(b.on) && Math.abs(Date.parse(b.on + 'T12:00:00Z') - now) <= 36 * 3600000 ? b.on : dayInIndia(now);
+    const e = { ts: new Date(now).toISOString(), on, kind: 'status', from: 'shared', to: b.status, who: String(me.name || 'Client').slice(0, 80), uid: me.id };
+    const note = String(b.note || '').trim().slice(0, 1000);
+    if (note) e.note = note;
+    if (b.status === 'meeting') {
+      if (p.meetingOn) e.oldMeetingOn = p.meetingOn;
+      if (isDay(b.meetingOn)) p.meetingOn = b.meetingOn;
+    }
+    p.log = log.concat([e]);
+    p.status = b.status;
+    p.closedOn = b.status === 'interested' ? null : on;
+    p.snoozeUntil = null;
+  }
+  p.updatedAt = new Date(now).toISOString();
+  const text = JSON.stringify(p);
+  if (text.length > MAX_DOC) return json({ error: 'too_large' }, 413);
+  // Only if nobody changed the record in the meantime.
+  const res = await db.prepare('UPDATE docs SET data = ?1, updated_at = ?2 WHERE path = ?3 AND updated_at = ?4 AND deleted = 0').bind(text, Math.max(now, row.updated_at + 1), path, row.updated_at).run();
+  if (!res.meta || res.meta.changes !== 1) return json({ error: 'conflict' }, 409);
+  return json({ ok: true, updated: Math.max(now, row.updated_at + 1), data: p });
 }
 async function readBody(request) { try { return await request.json(); } catch (e) { return null; } }
 
@@ -317,7 +390,23 @@ export async function onRequest(context) {
 
   /* ----- documents ----- */
   const url = new URL(request.url);
+  if (parts[0] === 'backups' && method === 'GET') {
+    if (me.role !== 'admin') return json({ error: 'forbidden' }, 403);
+    if (!parts[1]) {
+      const res = await db.prepare('SELECT day, at, n FROM backups ORDER BY day DESC').all();
+      return json({ keepDays: BACKUP_DAYS, backups: res.results || [] });
+    }
+    if (!(await db.prepare('SELECT day FROM backups WHERE day = ?1').bind(parts[1]).first())) return json({ error: 'not_found' }, 404);
+    const res = await db.prepare('SELECT path, data FROM doc_backups b WHERE path > ?1 AND deleted = 0 AND day = (SELECT MAX(day) FROM doc_backups x WHERE x.path = b.path AND x.day <= ?2) ORDER BY path LIMIT ' + BACKUP_PAGE)
+      .bind(url.searchParams.get('after') || '', parts[1]).all();
+    const rows = res.results || [];
+    // The stored text is already JSON: joining it avoids reading and rewriting thousands of records.
+    return new Response('{"more":' + (rows.length === BACKUP_PAGE) + ',"rows":[' + rows.map(x => '{"path":' + JSON.stringify(x.path) + ',"data":' + x.data + '}').join(',') + ']}',
+      { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  }
+  if (route === 'client-update' && method === 'POST') return clientUpdate(db, me, await readBody(request));
   if (route === 'sync' && method === 'GET') {
+    if (context.waitUntil) context.waitUntil(dailyBackup(db));
     const since = Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0);
     const res = await db.prepare('SELECT path, data, updated_at, deleted FROM docs WHERE updated_at > ?1 ORDER BY updated_at LIMIT ' + PAGE).bind(since).all();
     const rows = res.results || [];

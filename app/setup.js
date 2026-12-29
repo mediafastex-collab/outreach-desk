@@ -59,20 +59,20 @@ function ClientCard({ c, data, usage, board }) {
       <div class="cc-row"><span class="k"><${Icon} n="route" s=${13} />Sequences</span>
         <span class="v">${Object.values(data.seqs).filter(x => x.clientId === c.id && !x.archived).map(x => html`<button type="button" key=${x.id} class="linkish" onClick=${() => UI.go('sequences', { seqSelected: x.id, seqScope: c.id })}>${x.name}${c.defaultSequenceId === x.id ? ' (default)' : ''}</button>`)}
           ${!Object.values(data.seqs).some(x => x.clientId === c.id && !x.archived) && html`<span class="muted">Shared: ${seq ? seq.name : 'none'}</span>`}
-          <button type="button" class="btn sm ghost" onClick=${() => UI.open('newSeq', { clientId: c.id })}><${Icon} n="plus" s=${13} />New</button></span></div>
+          ${can('sequences', c.id) && html`<button type="button" class="btn sm ghost" onClick=${() => UI.open('newSeq', { clientId: c.id })}><${Icon} n="plus" s=${13} />New</button>`}</span></div>
       <div class="cc-row"><span class="k"><${Icon} n="list" s=${13} />Lists</span>
         <span class="v">${(c.lists || []).map(l => html`<button type="button" key=${l.id} class="linkish" onClick=${() => UI.go('prospects', { prospectFilter: Object.assign({}, UI.prospectFilter, { clientId: c.id, listId: l.id, senderId: '', status: '' }) })}>${l.name} (${ps.filter(p => p.listId === l.id).length})</button>`)}
-          <button type="button" class="btn sm ghost" onClick=${() => UI.open('lists', { clientId: c.id })}><${Icon} n=${(c.lists || []).length ? 'edit' : 'plus'} s=${13} />${(c.lists || []).length ? 'Manage' : 'New list'}</button></span></div>
+          ${can('clients', c.id) && html`<button type="button" class="btn sm ghost" onClick=${() => UI.open('lists', { clientId: c.id })}><${Icon} n=${(c.lists || []).length ? 'edit' : 'plus'} s=${13} />${(c.lists || []).length ? 'Manage' : 'New list'}</button>`}</span></div>
     </div>
     <div class="panel-pad" style="padding-block:10px;font-size:12.5px;color:var(--ink-2)">
       Last 30 days: <strong>${fmtPct(a30.acceptRate)}</strong> acceptance · <strong>${fmtPct(a30.replyRate)}</strong> reply rate · <strong>${a30.k.meetings}</strong> meetings
     </div>
     <div class="foot">
       <button type="button" class="btn sm" onClick=${() => UI.go('prospects', { prospectFilter: Object.assign({}, UI.prospectFilter, { clientId: c.id, senderId: '', status: '' }) })}><${Icon} n="users" s=${14} />Prospects</button>
-      <button type="button" class="btn sm" onClick=${() => UI.open('bulk', { clientId: c.id })}><${Icon} n="upload" s=${14} />Add prospects</button>
+      ${can('write', c.id) && html`<button type="button" class="btn sm" onClick=${() => UI.open('bulk', { clientId: c.id })}><${Icon} n="upload" s=${14} />Add prospects</button>`}
       <span style="flex:1"></span>
       ${can('clients', c.id) && html`<button type="button" class="btn sm" onClick=${() => UI.open('client', { id: c.id })}><${Icon} n="edit" s=${14} />Edit</button>`}
-      <${Menu} icon="more" items=${[
+      ${can('clients', c.id) && html`<${Menu} icon="more" items=${[
         c.status === 'paused' ? { label: 'Resume client', icon: 'play', onSelect: () => setStatus('active') } : c.status !== 'archived' ? { label: 'Pause client', icon: 'pause', onSelect: () => setStatus('paused') } : null,
         c.status === 'archived' ? { label: 'Restore client', icon: 'undo', onSelect: () => setStatus('active') } : { label: 'Archive client', icon: 'inbox', onSelect: () => setStatus('archived') },
         { divider: true },
@@ -85,7 +85,7 @@ function ClientCard({ c, data, usage, board }) {
             await W.del('clients/' + c.id);
             UI.toast(c.name + ' deleted.');
           } }) },
-      ]} />
+      ]} />`}
     </div>
   </article>`;
 }
@@ -559,13 +559,14 @@ function SequencesView() {
   });
   const orphan = list.filter(s => s.clientId && !data.clients[s.clientId]);
   if (orphan.length) groups.push({ key: '_orphan', title: 'Deleted clients', items: orphan });
+  const canSeq = can('sequences');
   const setScopeP = v => { setScope(v); UI.seqScope = v; };
   const clientsWithout = Object.values(data.clients).filter(c => c.status !== 'archived' && !all.some(s => s.clientId === c.id));
   return html`<div class="page">
     <header class="page-head">
       <div><p class="eyebrow">${plural(all.filter(s => !s.archived).length, 'sequence')} · ${all.filter(s => !s.archived && !s.paused && counts[s.id]).length} active · ${all.filter(s => !s.archived && s.paused).length} paused</p><h1>Sequences</h1>
-        <p class="lede">The steps each prospect goes through. Click a step to change it.</p></div>
-      <div class="head-actions"><${HelpButton} view="sequences" /><button type="button" class="btn primary" onClick=${() => UI.open('newSeq', { clientId: scope && scope[0] !== '_' ? scope : '' })}><${Icon} n="plus" s=${14} />New sequence</button></div>
+        <p class="lede">The steps each prospect goes through. Click a step to ${canSeq ? 'change' : 'read'} it.</p></div>
+      <div class="head-actions"><${HelpButton} view="sequences" />${canSeq && html`<button type="button" class="btn primary" onClick=${() => UI.open('newSeq', { clientId: scope && scope[0] !== '_' ? scope : '' })}><${Icon} n="plus" s=${14} />New sequence</button>`}</div>
     </header>
     <div class="toolbar">
       <${SearchBox} id="seq-search" value=${sq} placeholder="Search sequences…" onInput=${setSq} />
@@ -574,20 +575,20 @@ function SequencesView() {
         <option value="_shared" selected=${scope === '_shared'}>Shared templates</option>
         ${Object.values(data.clients).sort((a, b) => byText(a.name, b.name)).map(c => html`<option key=${c.id} value=${c.id} selected=${scope === c.id}>${c.name}</option>`)}
       </select>
-      ${clientsWithout.length > 0 && html`<span class="muted" style="font-size:12.5px">${clientsWithout.map(c => c.name).join(', ')} ${clientsWithout.length === 1 ? 'uses' : 'use'} shared templates.
+      ${canSeq && clientsWithout.length > 0 && html`<span class="muted" style="font-size:12.5px">${clientsWithout.map(c => c.name).join(', ')} ${clientsWithout.length === 1 ? 'uses' : 'use'} shared templates.
         <button type="button" class="btn sm ghost" onClick=${() => UI.open('newSeq', { clientId: clientsWithout[0].id })}>Create one for ${clientsWithout[0].name}</button></span>`}
     </div>
     ${!all.length ? html`<div class="panel"><${Empty} icon="route" title="No sequences yet"
-        action=${html`<button type="button" class="btn primary" onClick=${() => UI.open('newSeq', {})}><${Icon} n="plus" s=${14} />Create a sequence</button>`}>
+        action=${canSeq && html`<button type="button" class="btn primary" onClick=${() => UI.open('newSeq', {})}><${Icon} n="plus" s=${14} />Create a sequence</button>`}>
         Start with the standard cadence: invite, then messages on acceptance, +3, +5 and +7 days.</${Empty}></div>`
     : !list.length ? html`<div class="panel"><${Empty} icon="route" title="Nothing here yet"
-        action=${html`<button type="button" class="btn primary" onClick=${() => UI.open('newSeq', { clientId: scope[0] === '_' ? '' : scope })}><${Icon} n="plus" s=${14} />New sequence</button>`}>
+        action=${canSeq && html`<button type="button" class="btn primary" onClick=${() => UI.open('newSeq', { clientId: scope[0] === '_' ? '' : scope })}><${Icon} n="plus" s=${14} />New sequence</button>`}>
         ${scope && scope[0] !== '_' ? 'This client has no sequence of its own yet. It can still use shared templates.' : 'No sequences match.'}</${Empty}></div>`
     : html`<div class="seq-layout">
       <nav class="panel seq-list" aria-label="Sequences">
         ${groups.map(g => html`<div key=${g.key}>
           <div class="seq-group">${g.client ? html`<${ClientChip} client=${g.client} />` : g.title}
-            ${g.client && html`<button type="button" class="btn sm ghost icon" title=${'New sequence for ' + g.client.name} aria-label=${'New sequence for ' + g.client.name} onClick=${() => UI.open('newSeq', { clientId: g.client.id })}><${Icon} n="plus" s=${13} /></button>`}</div>
+            ${g.client && can('sequences', g.client.id) && html`<button type="button" class="btn sm ghost icon" title=${'New sequence for ' + g.client.name} aria-label=${'New sequence for ' + g.client.name} onClick=${() => UI.open('newSeq', { clientId: g.client.id })}><${Icon} n="plus" s=${13} /></button>`}</div>
           ${g.items.map(s => html`<button type="button" key=${s.id} class="seq-item" aria-current=${sel && sel.id === s.id ? 'true' : 'false'} onClick=${() => UI.set({ seqSelected: s.id })}>
             <span class="n">${s.name}${g.client && g.client.defaultSequenceId === s.id ? html` <span class="pill tone-accent" style="height:18px">default</span>` : ''}</span>
             <span class="m">${s.archived ? html`<span class="seq-tag is-archived">Archived</span>` : s.paused ? html`<span class="seq-tag is-paused">Paused</span>` : counts[s.id] ? html`<span class="seq-tag is-active">Active</span>` : html`<span class="seq-tag is-idle">Not in use</span>`} ${plural(s.steps.length, 'step')} · ${counts[s.id] || 0} in progress</span>
@@ -673,7 +674,7 @@ function PeopleModal() {
 function backupJSON(data) {
   return JSON.stringify({
     app: 'fastex-outreach-desk', version: 1, exportedAt: nowTs(),
-    settings: data.settings, clients: Object.values(data.clients), sequences: Object.values(data.seqs), prospects: data.prospects,
+    settings: data.settings, clients: Object.values(data.clients), sequences: Object.values(data.seqs), prospects: data.prospects, posts: data.posts,
   }, null, 1);
 }
 async function restoreBackup(text, fileName) {
@@ -694,6 +695,7 @@ function ImportFileModal({ obj, fileName }) {
     if (parts[0] === 'clients' && parts.length === 2) return !!data.clients[parts[1]];
     if (parts[0] === 'sequences') return !!data.seqs[parts[1]];
     if (parts[0] === 'meta') return !!(Store.active() && Store.active().settingsDoc);
+    if (parts[2] === 'posts') return data.posts.some(x => x.clientId === parts[1] && x.id === parts[3]);
     return !!findProspect(parts[1], parts[3]);
   };
   const items = [];
@@ -701,6 +703,7 @@ function ImportFileModal({ obj, fileName }) {
   (obj.sequences || []).forEach(x => x && x.id && items.push(['sequences/' + x.id, x]));
   (obj.clients || []).forEach(x => x && x.id && items.push(['clients/' + x.id, x]));
   (obj.prospects || []).forEach(x => x && x.id && x.clientId && items.push([prospectPath(x), x]));
+  (obj.posts || []).forEach(x => x && x.id && x.clientId && items.push([postPath(x), x]));
   const fresh_ = items.filter(it => !exists(it[0]));
   const todo = overwrite ? items : fresh_;
   const statusCounts = {};
@@ -734,6 +737,7 @@ function ImportFileModal({ obj, fileName }) {
       <div><span class="k">Clients</span><span class="v">${n('clients')}</span></div>
       <div><span class="k">Sequences</span><span class="v">${n('sequences')}</span></div>
       <div><span class="k">Prospects</span><span class="v">${n('prospects')}</span></div>
+      ${n('posts') > 0 && html`<div><span class="k">Posts</span><span class="v">${n('posts')}</span></div>`}
       <div><span class="k">Already here</span><span class="v">${items.length - fresh_.length}</span></div>
     </div>
     ${(obj.clients || []).length > 0 && html`<p class="soft" style="font-size:13px">Clients: ${obj.clients.map(c => c.name).join(', ')}</p>`}
@@ -817,7 +821,7 @@ function UsersPanel() {
   <section class="panel client-logins">
     <div class="panel-head"><h3>Client logins</h3><span class="mono muted">${clientUsers.length}</span></div>
     <div class="panel-pad stack">
-      <p class="soft" style="font-size:13px">Logins you give to your clients. They see the dashboard, reports and sequences for <strong>only the accounts shared with them</strong>, and can download the PDF report. They can't change anything, run Focus run or export data.</p>
+      <p class="soft" style="font-size:13px">Logins you give to your clients. They see the dashboard, reports and sequences for <strong>only the accounts shared with them</strong>, and can download the PDF report. They can answer the leads you shared with them (interested, not interested or meeting booked). They can't change anything else, use Focus run or export data.</p>
       ${Users.list && (clientUsers.length ? html`<div class="user-list">${clientUsers.map(row)}</div>`
         : html`<p class="muted" style="font-size:13px">No client logins yet.</p>`)}
       <button type="button" class="btn sm" style="align-self:flex-start" onClick=${() => UI.open('user', { role: 'client' })}><${Icon} n="plus" s=${14} />Add client login</button>
@@ -956,6 +960,7 @@ const PERMISSION_ROWS = [
   ['Download the branded PDF report', 1, 1, 1, 1, 1],
   ['Export CSV files and backups', 1, 1, 1, 1, 0],
   ['Work Today and Focus run, log invites, messages and replies', 1, 1, 1, 0, 0],
+  ['Answer shared leads: interested, not interested, meeting', 1, 1, 1, 0, 1],
   ['Add and import prospects, edit their details', 1, 1, 1, 0, 0],
   ['Delete prospects', 1, 1, 0, 0, 0],
   ['Add and edit clients, LinkedIn accounts and lists', 1, 1, 0, 0, 0],
@@ -996,6 +1001,49 @@ function UsersView() {
           <p class="panel-pad muted" style="font-size:12.5px">Client access limits Managers, Members and Viewers to the clients you choose: they don't see the other clients anywhere. Client logins only ever see the accounts shared with them. Admins always see every client.</p>
         </section>
   </div>`;
+}
+
+/* Admins: the automatic daily backups, each one downloadable as a normal backup file. */
+function BackupsPanel() {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState('');
+  const [all, setAll] = useState(false);
+  useEffect(() => { api('GET', 'backups').then(r => { if (r.ok || r.backups) setList(r.backups || []); else setErr('Could not load the backups. Try again in a minute.'); }); }, []);
+  const download = async day => {
+    if (busy) return;
+    setBusy(day);
+    const out = { app: 'fastex-outreach-desk', version: 1, label: 'Daily backup, ' + fmtLong(day), exportedAt: nowTs(), backupDay: day, settings: null, clients: [], sequences: [], prospects: [], posts: [] };
+    let after = '', more = true;
+    while (more) {
+      const r = await api('GET', 'backups/' + day + '?after=' + encodeURIComponent(after));
+      if (!r.rows) { setBusy(''); UI.toast('The backup could not be downloaded. Try again.', { bad: true }); return; }
+      for (const x of r.rows) {
+        const k = x.path.split('/');
+        if (x.path === 'meta/settings') out.settings = x.data;
+        else if (k[0] === 'sequences') out.sequences.push(Object.assign({}, x.data, { id: k[1] }));
+        else if (k[0] === 'clients' && k.length === 2) out.clients.push(Object.assign({}, x.data, { id: k[1] }));
+        else if (k[2] === 'prospects') out.prospects.push(Object.assign({}, x.data, { id: k[3], clientId: k[1] }));
+        else if (k[2] === 'posts') out.posts.push(Object.assign({}, x.data, { id: k[3], clientId: k[1] }));
+        after = x.path;
+      }
+      more = r.more;
+    }
+    setBusy('');
+    saveFile('outreach-backup-' + day + '.json', JSON.stringify(out));
+  };
+  const shown = all ? list : (list || []).slice(0, 5);
+  return html`<section class="panel">
+    <div class="panel-head"><h3>Daily backups</h3><span class="muted" style="font-size:12.5px">Automatic, kept for 30 days</span></div>
+    <div class="panel-pad stack">
+      <p class="soft" style="font-size:13px">The first time anyone opens the desk each day, a copy of all clients, prospects, sequences and posts is saved. To bring something back, download that day and import it above.</p>
+      ${err ? html`<p class="muted">${err}</p>` : !list ? html`<p class="muted">Loading…</p>` : !list.length ? html`<p class="muted">The first backup is being made. Check again in a minute.</p>` : html`<ul class="backup-list">${shown.map(b => html`<li key=${b.day}>
+        <span><strong>${fmtLong(b.day)}</strong><br /><span class="muted">${fmtTime(new Date(b.at).toISOString())} · ${plural(b.n, 'record')}</span></span>
+        <button type="button" class="btn sm" disabled=${!!busy} aria-label=${'Download the backup of ' + fmtLong(b.day)} onClick=${() => download(b.day)}><${Icon} n="download" s=${14} />${busy === b.day ? 'Preparing…' : 'Download'}</button></li>`)}</ul>
+        ${list.length > shown.length && html`<button type="button" class="btn sm ghost" style="align-self:flex-start" onClick=${() => setAll(true)}>Show all ${list.length} days</button>`}`}
+      <p class="muted" style="font-size:12.5px">These copies are stored in the same Cloudflare database. Download one now and then to keep a copy somewhere else too.</p>
+    </div>
+  </section>`;
 }
 
 function SettingsView() {
@@ -1091,6 +1139,7 @@ function SettingsView() {
             </div>`}
           </div>
         </section>
+        ${Store.mode === 'server' && isAdmin && html`<${BackupsPanel} />`}
         <section class="panel">
           <div class="panel-head"><h3>LinkedIn safety guide</h3></div>
           <div class="panel-pad">

@@ -173,7 +173,7 @@ function ProspectsView() {
       <button type="button" aria-pressed=${!f.listId ? 'true' : 'false'} onClick=${() => setF({ listId: '' })}>All<span class="n">${listCounts._all}</span></button>
       ${lists.map(l => html`<button type="button" key=${l.id} aria-pressed=${f.listId === l.id ? 'true' : 'false'} onClick=${() => setF({ listId: l.id })}>${l.name}<span class="n">${listCounts[l.id] || 0}</span></button>`)}
       ${lists.length > 0 && html`<button type="button" aria-pressed=${f.listId === '_none' ? 'true' : 'false'} onClick=${() => setF({ listId: '_none' })}>Not in a list<span class="n">${listCounts._none}</span></button>`}
-      <button type="button" class="ghostchip" onClick=${() => UI.open('lists', { clientId: client.id })}><${Icon} n="plus" s=${13} />${lists.length ? 'Manage lists' : 'Create a list'}</button>
+      ${can('clients', client.id) && html`<button type="button" class="ghostchip" onClick=${() => UI.open('lists', { clientId: client.id })}><${Icon} n="plus" s=${13} />${lists.length ? 'Manage lists' : 'Create a list'}</button>`}
     </div>` : Object.values(data.clients).some(c => (c.lists || []).length) && html`<p class="muted" style="font-size:12.5px">Pick a client to see and filter by its lists.</p>`}
 
     <div class="status-strip" role="group" aria-label="Status">
@@ -190,12 +190,12 @@ function ProspectsView() {
 
     <div class="panel plist">
       ${rows.length === 0 ? html`<${Empty} icon="users" title=${data.prospects.length ? 'No prospects match' : 'No prospects yet'}
-          action=${!noClients && html`<div class="btn-row" style="justify-content:center">
+          action=${!noClients && can('write') && html`<div class="btn-row" style="justify-content:center">
             <button type="button" class="btn" onClick=${() => UI.open('bulk', { clientId: f.clientId })}><${Icon} n="upload" s=${14} />Paste URLs or import CSV</button>
             <button type="button" class="btn primary" onClick=${() => UI.open('addProspect', { clientId: f.clientId })}><${Icon} n="plus" s=${14} />Add prospect</button></div>`}>
           ${noClients ? 'Add a client first, then add their prospects.' : data.prospects.length ? 'Try clearing a filter or the search.' : 'Paste a list of LinkedIn URLs or import a CSV from Sales Navigator.'}</${Empty}>` : html`
         <div class="prow head" role="row">
-          <input type="checkbox" aria-label="Select all shown" checked=${allVisibleSel} onChange=${toggleAll} />
+          ${viewOnly() ? html`<span></span>` : html`<input type="checkbox" aria-label="Select all shown" checked=${allVisibleSel} onChange=${toggleAll} />`}
           <span>Prospect</span><span>Client · account</span><span>Status</span><span>Progress</span><span>Next</span><span>Last activity</span><span></span>
         </div>
         ${visible.map(({ p, next }) => {
@@ -203,7 +203,7 @@ function ProspectsView() {
           const s = senderOf(c, p);
           const isSel = sel.has(keyOf(p));
           return html`<div class=${'prow' + (isSel ? ' sel' : '')} key=${keyOf(p)} role="row">
-            <input type="checkbox" aria-label=${'Select ' + fullName(p)} checked=${isSel} onChange=${() => toggle(p)} />
+            ${viewOnly() ? html`<span></span>` : html`<input type="checkbox" aria-label=${'Select ' + fullName(p)} checked=${isSel} onChange=${() => toggle(p)} />`}
             <div class="who"><button type="button" onClick=${() => UI.openProspect(p)}>${fullName(p)}</button>${p.potential && html` <${PotentialPill} v=${p.potential} />`}${p.nameFromUrl && html` <span class="pill tone-today" title="Name was read from the LinkedIn URL. Check it before messaging.">check name</span>`}
               <div class="sub">${roleLine(p) || p.url}</div></div>
             <div class="cl"><${ClientChip} client=${c} /><span class="sub">${s ? s.name : 'No account'}${p.listId && listName(data, p.clientId, p.listId) ? ' · ' + listName(data, p.clientId, p.listId) : ''}${addedOnOf(p) ? ' · added ' + fmtShort(addedOnOf(p)) : ''}</span></div>
@@ -235,7 +235,7 @@ function LastActivity({ p }) {
 }
 function ActivityRow({ e, data, prospect, showWho }) {
   const k = ACTIVITY_KINDS[activityKind(e)];
-  const who = e.by ? memberName(data.settings, e.by) : '';
+  const who = actorName(data.settings, e);
   const note = activityNote(e);
   return html`<li class="act">
     <span class=${'act-ic tone-' + k.tone}><${Icon} n=${k.icon} s=${13} /></span>
@@ -247,12 +247,28 @@ function ActivityRow({ e, data, prospect, showWho }) {
   </li>`;
 }
 
+/* What happens next, for logins that can only look. */
+function NextInfo({ p, data }) {
+  const next = nextAction(p, data, TODAY);
+  return html`<div class="next-card">
+    <div class="task-meta"><${StatusPill} status=${p.status} />${p.status === 'shared' && p.sharedOn && html`<span class="muted">since ${fmtDay(p.sharedOn)}</span>`}${p.status === 'meeting' && p.meetingOn && html`<span class="pill tone-good">${fmtDay(p.meetingOn)}</span>`}</div>
+    ${p.status === 'shared' && isClientUser() ? html`<p class="task-note">We passed this lead to you. How did it go?</p>
+      <div class="btn-row"><button type="button" class="btn sm primary" onClick=${() => UI.open('clientUpdate', { p })}><${Icon} n="flag" s=${14} />Give update</button></div>`
+      : next && html`<p class="task-note">${next.text}${next.sub ? ' · ' + next.sub : ''}</p>`}
+  </div>`;
+}
+function DetailsInfo({ p }) {
+  const rows = [['Position', p.position], ['Headline', p.title], ['Company', p.company], ['Location', p.location], ['Country', p.country], ['Email', p.email], ['Interest / pain point', p.painPoint], ['Tags', (p.tags || []).join(', ')], ['Notes', p.notes]].filter(r => r[1]);
+  return rows.length ? html`<dl class="info-list">${rows.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>` : html`<p class="muted">No details added yet.</p>`;
+}
+
 function NextCard({ p, data }) {
   const seq = data.seqs[p.sequenceId];
   const client = data.clients[p.clientId];
   const sender = senderOf(client, p);
   const [busy, setBusy] = useState(false);
   const run = fn => async () => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  if (viewOnly()) return html`<${NextInfo} p=${p} data=${data} />`;
   const replied = html`<button type="button" class="btn sm" onClick=${() => UI.open('reply', { p })}><${Icon} n="reply" s=${14} />They replied…</button>`;
   if ((p.status === 'queued' || p.status === 'active') && seq) {
     const i = stepIndexOf(p, seq);
@@ -457,7 +473,7 @@ function ProspectDrawer({ cid, pid }) {
         </div>
         <div class="btn-row">
           <a class="btn sm" href=${p.url} target="_blank" rel="noopener noreferrer"><${Icon} n="external" s=${14} />Open on LinkedIn</a>
-          <button type="button" class="btn sm" onClick=${() => openReminder(p)}><${Icon} n="bell" s=${14} />${p.followUpOn ? 'Change reminder' : 'Set reminder'}</button>
+          ${!viewOnly() && html`<button type="button" class="btn sm" onClick=${() => openReminder(p)}><${Icon} n="bell" s=${14} />${p.followUpOn ? 'Change reminder' : 'Set reminder'}</button>
           <${Menu} icon="more" items=${[
             { label: 'Log engagement…', icon: 'thumbsUp', onSelect: () => UI.open('engage', { p }) },
             { label: 'Move to another sequence…', icon: 'route', onSelect: () => UI.open('changeSeq', { ps: [p] }) },
@@ -466,7 +482,7 @@ function ProspectDrawer({ cid, pid }) {
             p.status === 'paused' ? { label: 'Resume', icon: 'play', onSelect: () => Act.resume(p) } : null,
             { divider: true },
             !can('delete', p.clientId) ? null : { label: 'Delete prospect…', icon: 'trash', danger: true, onSelect: () => UI.open('confirm', { title: 'Delete ' + fullName(p) + '?', danger: true, confirmLabel: 'Delete', body: 'Their activity history goes too. You can undo right after.', onConfirm: () => Act.remove(p) }) },
-          ]} />
+          ]} />`}
         </div>
       </div>
       <div class="drawer-body">
@@ -475,12 +491,12 @@ function ProspectDrawer({ cid, pid }) {
         <section class="drawer-sec"><h3>Next</h3><${NextCard} p=${p} data=${data} /></section>
         ${p.followUpOn && html`<section class="drawer-sec"><h3>Reminder</h3>
           <div class="next-card"><div class="task-meta"><${Due} due=${p.followUpOn} /><span>${p.followUpNote || 'Follow up'}</span></div>
-            <div class="btn-row"><button type="button" class="btn sm primary" onClick=${() => Act.reminderDone(p)}><${Icon} n="check" s=${14} />Done</button>
-              <button type="button" class="btn sm" onClick=${() => openReminder(p)}>Change</button></div></div></section>`}
+            ${!viewOnly() && html`<div class="btn-row"><button type="button" class="btn sm primary" onClick=${() => Act.reminderDone(p)}><${Icon} n="check" s=${14} />Done</button>
+              <button type="button" class="btn sm" onClick=${() => openReminder(p)}>Change</button></div>`}</div></section>`}
         <section class="drawer-sec"><h3>${seq ? seq.name : 'Sequence'}</h3><${Timeline} p=${p} seq=${seq} data=${data} /></section>
-        <section class="drawer-sec"><h3>Details</h3><${DetailsForm} p=${p} data=${data} /></section>
+        <section class="drawer-sec"><h3>Details</h3>${viewOnly() ? html`<${DetailsInfo} p=${p} />` : html`<${DetailsForm} p=${p} data=${data} />`}</section>
         <section class="drawer-sec"><h3>Activity</h3>
-          <form class="team-row" onSubmit=${addNote}><input id="d-note" class="input" placeholder="Add a note" value=${noteText} onInput=${e => setNoteText(e.target.value)} /><button type="submit" class="btn" disabled=${!noteText.trim()}>Add</button></form>
+          ${!viewOnly() && html`<form class="team-row" onSubmit=${addNote}><input id="d-note" class="input" placeholder="Add a note" value=${noteText} onInput=${e => setNoteText(e.target.value)} /><button type="submit" class="btn" disabled=${!noteText.trim()}>Add</button></form>`}
           <ul class="acts">
             ${log.map((e, i) => html`<${ActivityRow} key=${i} e=${e} data=${data} />`)}
           </ul>

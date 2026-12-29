@@ -686,7 +686,7 @@ function activityText(e) {
     case 'skipped': return e.label + ' skipped';
     case 'accepted': return e.auto ? 'Accepted (logged with the next step)' : 'Accepted the connection request';
     case 'replied': return 'Replied' + (e.after ? ' after ' + e.after.toLowerCase() : '');
-    case 'status': return 'Marked ' + ((STATUSES[e.to] || {}).label || e.to).toLowerCase();
+    case 'status': return (e.who ? 'Client marked ' : 'Marked ') + ((STATUSES[e.to] || {}).label || e.to).toLowerCase();
     case 'snoozed': return 'Snoozed until ' + fmtDay(e.until) + at;
     case 'reminder': return 'Reminder set for ' + fmtDay(e.until) + at;
     case 'reminder_done': return 'Reminder done';
@@ -1176,7 +1176,7 @@ function analyze(prospects, range) {
         if (!replied) { k.replies++; day(e.on).replies++; replyAfter[e.after || 'Unknown'] = (replyAfter[e.after || 'Unknown'] || 0) + 1; }
         replied = true;
       } else if (e.kind === 'status') {
-        mem(e.by).handled++;
+        if (!e.who) mem(e.by).handled++; // a client's own answer isn't the team's work
         if (e.to === 'meeting' && !meeting) { meeting = true; k.meetings++; }
       }
     }

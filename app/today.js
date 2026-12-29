@@ -65,12 +65,15 @@ function TaskRow({ task, showClient }) {
       title=${text ? 'Copies the message, then opens their profile' : 'Open their LinkedIn profile'}>
       <${Icon} n=${text ? 'copy' : 'external'} s=${14} />${text ? 'Copy & open' : 'Open profile'}</a>`;
   let actions;
-  if (task.kind === 'reply') {
+  if (viewOnly()) {
+    actions = html`<a class="btn sm" href=${p.url} target="_blank" rel="noopener noreferrer"><${Icon} n="external" s=${14} />Open profile</a>
+      ${task.kind === 'shared' && isClientUser() && html`<button type="button" class="btn sm soft" onClick=${() => UI.open('clientUpdate', { p })}><${Icon} n="flag" s=${14} />Give update</button>`}`;
+  } else if (task.kind === 'reply') {
     actions = html`${openLink}
       <button type="button" class="btn sm soft" disabled=${busy} onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Log outcome</button>`;
   } else if (task.kind === 'shared') {
     actions = html`${openLink}
-      ${!isClientUser() && html`<button type="button" class="btn sm soft" disabled=${busy} onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Log client update</button>`}`;
+      <button type="button" class="btn sm soft" disabled=${busy} onClick=${() => UI.open('reply', { p, mode: 'outcome' })}><${Icon} n="flag" s=${14} />Log client update</button>`;
   } else if (task.kind === 'reminder') {
     actions = html`${openLink}
       <button type="button" class="btn sm soft" disabled=${busy} onClick=${run(() => Act.reminderDone(fresh(p)))}><${Icon} n="check" s=${14} />Done</button>`;
@@ -105,7 +108,7 @@ function TaskRow({ task, showClient }) {
     </div>
     <div class="task-actions">
       ${actions}
-      <${Menu} icon="more" items=${taskMenuItems(Object.assign({}, task, { p: fresh(p) }))} title="More actions" />
+      ${!viewOnly() && html`<${Menu} icon="more" items=${taskMenuItems(Object.assign({}, task, { p: fresh(p) }))} title="More actions" />`}
     </div>
   </article>`;
 }
@@ -150,7 +153,7 @@ function AccountGroup({ a, tasks }) {
         <span class="num">${plural(u.messagesToday, 'message')} today</span>
       </div>
       ${cooldownLeft(a.key) > 0 && html`<${Countdown} secs=${cooldownLeft(a.key)} total=${cooldownTotal(a.key)} />`}
-      ${!isClientUser() && html`<button type="button" class="btn sm run-cta-sm" onClick=${() => UI.open('run', { key: a.key })}><${Icon} n="zap" s=${14} />Focus run${UI.todayFilter.listId && UI.todayFilter.clientId === a.client.id ? ' · ' + listLabel(data, a.client.id, UI.todayFilter.listId) : ''}</button>`}
+      ${!viewOnly() && html`<button type="button" class="btn sm run-cta-sm" onClick=${() => UI.open('run', { key: a.key })}><${Icon} n="zap" s=${14} />Focus run${UI.todayFilter.listId && UI.todayFilter.clientId === a.client.id ? ' · ' + listLabel(data, a.client.id, UI.todayFilter.listId) : ''}</button>`}
     </header>
     ${!UI.todayFilter.listId && listChips.length > 0 && (a.client.lists || []).length > 1 && html`<div class="acct-lists" role="group" aria-label="Work one list">
       <span class="label"><${Icon} n="list" s=${13} />Lists</span>
@@ -264,7 +267,7 @@ function WaitingRow({ task }) {
     </div>
     <div class="task-actions">
       <a class="btn sm" href=${p.url} target="_blank" rel="noopener noreferrer"><${Icon} n="external" s=${14} />Open profile</a>
-      <button type="button" class="btn sm primary" disabled=${busy} title="They now show as a connection on LinkedIn" onClick=${async () => { setBusy(true); try { await acceptAndGuide(fresh(p), TODAY); } finally { setBusy(false); } }}><${Icon} n="userCheck" s=${14} />Accepted</button>
+      ${!viewOnly() && html`<button type="button" class="btn sm primary" disabled=${busy} title="They now show as a connection on LinkedIn" onClick=${async () => { setBusy(true); try { await acceptAndGuide(fresh(p), TODAY); } finally { setBusy(false); } }}><${Icon} n="userCheck" s=${14} />Accepted</button>
       <${Menu} icon="more" items=${[
         { label: 'Accepted on an earlier day…', icon: 'calendar', onSelect: () => UI.open('date', { title: 'When did ' + (p.firstName || 'they') + ' accept?', sub: 'Message 1 is scheduled from this date.', confirmLabel: 'Mark accepted', withTime: true, timeLabel: 'At (optional)', presets: [{ label: 'Today', value: TODAY }, { label: 'Yesterday', value: addDays(TODAY, -1) }, { label: '2 days ago', value: addDays(TODAY, -2) }], onConfirm: d => acceptAndGuide(fresh(p), d) }) },
         { label: 'They replied to the invite…', icon: 'reply', onSelect: () => UI.open('reply', { p: fresh(p) }) },
@@ -272,7 +275,7 @@ function WaitingRow({ task }) {
         { label: 'Withdraw invite…', icon: 'logout', onSelect: () => openWithdraw(fresh(p)) },
         { divider: true },
         { label: 'Open details', icon: 'user', onSelect: () => UI.openProspect(p) },
-      ]} />
+      ]} />`}
     </div>
   </article>`;
 }
@@ -281,11 +284,11 @@ function WaitingTab({ board, settings }) {
   const accts = board.accounts.filter(a => a.pending.length);
   if (!accts.length) return html`<div class="panel"><${Empty} icon="userCheck" title="Nobody is waiting">When you send a connection request it shows up here until you mark the person as accepted.</${Empty}></div>`;
   return html`<div class="stack-lg">
-    <div class="steps-strip">
+    ${!viewOnly() && html`<div class="steps-strip">
       <div><span class="n">1</span>Open LinkedIn as the account below → <a href=${LINKEDIN_LINKS.connections} target="_blank" rel="noopener noreferrer">My Network → Connections</a>, sorted by "Recently added".</div>
       <div><span class="n">2</span>Anyone here who now shows as a connection: click <strong>Accepted</strong>.</div>
       <div><span class="n">3</span>Their <strong>Message 1</strong> moves to <strong>To do</strong> right away, ready to send.</div>
-    </div>
+    </div>`}
     ${accts.map(a => html`<${WaitingGroup} key=${a.key} a=${a} settings=${settings} />`)}
   </div>`;
 }
@@ -295,7 +298,7 @@ function WaitingGroup({ a, settings }) {
     <header class="acct-head">
       <div class="acct-title"><${ClientChip} client=${a.client} /><strong>${a.sender ? a.sender.name : 'No LinkedIn account set'}</strong>
         <span class="muted">${plural(a.pending.length, 'person', 'people')} waiting${a.stale.length ? ' · ' + a.stale.length + ' over ' + settings.staleDays + ' days' : ''}</span></div>
-      <button type="button" class="btn sm" onClick=${() => UI.open('accept', { key: a.key })}><${Icon} n="checkSquare" s=${14} />Tick several at once</button>
+      ${!viewOnly() && html`<button type="button" class="btn sm" onClick=${() => UI.open('accept', { key: a.key })}><${Icon} n="checkSquare" s=${14} />Tick several at once</button>`}
     </header>
     ${a.pending.slice(0, limit).map(x => html`<${WaitingRow} key=${x.key} task=${x} />`)}
     <${ShowMore} shown=${limit} total=${a.pending.length} step=${100} onMore=${() => setLimit(limit + 100)} />
@@ -324,7 +327,7 @@ function UpcomingDay({ day }) {
       </div>
       <div class="task-actions">
         <button type="button" class="btn sm" onClick=${() => UI.openProspect(x.p)}>Details</button>
-        <${Menu} icon="more" items=${taskMenuItems(Object.assign({}, x, { p: fresh(x.p) }))} />
+        ${!viewOnly() && html`<${Menu} icon="more" items=${taskMenuItems(Object.assign({}, x, { p: fresh(x.p) }))} />`}
       </div>
     </article>`)}
     <${ShowMore} shown=${limit} total=${tasks.length} step=${50} onMore=${() => setLimit(limit + 50)} />
@@ -360,12 +363,28 @@ function DoneTab({ data, f }) {
         <span class=${'act-ic tone-' + k.tone}><${Icon} n=${k.icon} s=${13} /></span>
         <div class="act-body">
           <div class="act-text"><button type="button" class="linkish strong" onClick=${() => UI.openProspect(x.p)}>${fullName(x.p)}</button> <span class="muted">· ${x.sender ? x.sender.name : ''}</span></div>
-          <div class="act-text">${activityText(x.e)}${x.e.by && memberName(data.settings, x.e.by) ? html` <span class="muted">· by ${memberName(data.settings, x.e.by)}</span>` : ''}</div>
+          <div class="act-text">${activityText(x.e)}${actorName(data.settings, x.e) ? html` <span class="muted">· by ${actorName(data.settings, x.e)}</span>` : ''}</div>
           ${activityNote(x.e) && html`<div class="act-note">${activityNote(x.e)}</div>`}
         </div>
         <span class="act-client"><${ClientChip} client=${x.c} /></span>
       </li>`;
     })}</ul>
+  </section>`;
+}
+
+/* A ready message for the client (WhatsApp or email) listing the leads they still have to answer. */
+function updateRequestText(client, tasks) {
+  return 'Hi ' + client.name + ', could you please share an update on ' + (tasks.length === 1 ? 'this lead' : 'these ' + tasks.length + ' leads') + '?\n\n'
+    + tasks.map((x, i) => (i + 1) + '. ' + fullName(x.p) + (roleLine(x.p) ? ', ' + roleLine(x.p) : x.p.url ? ' - ' + x.p.url : '')).join('\n')
+    + '\n\nFor each one, please tell us: interested, not interested, or meeting booked.\nIf you have an Outreach Desk login, you can also update them there: https://outreach.fastexmedia.com';
+}
+function SharedGroup({ client, tasks }) {
+  const [limit, setLimit] = useState(30);
+  return html`<section class="panel acct">
+    <header class="acct-head"><div class="acct-title"><${ClientChip} client=${client} /><span class="muted">${plural(tasks.length, 'lead')} waiting for ${isClientUser() ? 'your' : 'their'} update</span></div>
+      ${!isClientUser() && html`<button type="button" class="btn sm" onClick=${() => copyText(updateRequestText(client, tasks), 'Message with ' + plural(tasks.length, 'lead') + ' copied')}><${Icon} n="copy" s=${14} />Copy update request</button>`}</header>
+    ${tasks.slice(0, limit).map(x => html`<${TaskRow} key=${x.key} task=${x} />`)}
+    <${ShowMore} shown=${limit} total=${tasks.length} step=${50} onMore=${() => setLimit(limit + 50)} />
   </section>`;
 }
 
@@ -396,12 +415,15 @@ function TodayView() {
   /* [key, label, count, small line under it, show that line as a warning] */
   const tabs = [
     ['todo', 'To do', todo, c.overdue ? fmtNum(c.overdue) + ' overdue' : 'Due today', c.overdue > 0],
-    ['replies', 'Replies to log', c.replies, c.replies ? 'Log what happened' : 'All logged'],
-    ['shared', 'With client', c.shared, c.shared ? 'Ask for an update' : 'None waiting'],
+    ['replies', isClientUser() ? 'Replies' : 'Replies to log', c.replies, viewOnly() ? 'Just replied' : c.replies ? 'Log what happened' : 'All logged'],
+    isClientUser() ? ['shared', 'Need your update', c.shared, c.shared ? 'Tell us how it went' : 'All answered', c.shared > 0]
+      : ['shared', 'With client', c.shared, c.shared ? 'Ask for an update' : 'None waiting'],
     ['waiting', 'Waiting for acceptance', c.pending, c.stale ? fmtNum(c.stale) + ' pending too long' : 'Invites sent'],
     ['upcoming', 'Upcoming', c.upcoming, 'Next 14 days'],
     ['done', 'Done today', c.doneToday, 'Logged so far'],
   ];
+  const sharedBy = [];
+  board.shared.forEach(x => { const g = sharedBy.find(y => y.client.id === x.client.id); if (g) g.tasks.push(x); else sharedBy.push({ client: x.client, tasks: [x] }); });
   const timed = board.accounts.some(a => a.tasks.some(x => x.due === TODAY && x.time));
 
   return html`<div class="page">
@@ -418,8 +440,8 @@ function TodayView() {
       </div>
       <div class="head-actions">
         <${HelpButton} view="today" />
-        <button type="button" class="btn" onClick=${() => copyText(planText(board, data), "Today's plan")}><${Icon} n="copy" s=${14} />Copy plan</button>
-        ${!isClientUser() && html`<button type="button" class="btn run-cta" disabled=${todo === 0} onClick=${() => UI.open('run', { key: '' })}><${Icon} n="zap" s=${15} />Start Focus run</button>`}
+        ${!isClientUser() && html`<button type="button" class="btn" onClick=${() => copyText(planText(board, data), "Today's plan")}><${Icon} n="copy" s=${14} />Copy plan</button>`}
+        ${!viewOnly() && html`<button type="button" class="btn run-cta" disabled=${todo === 0} onClick=${() => UI.open('run', { key: '' })}><${Icon} n="zap" s=${15} />Start Focus run</button>`}
       </div>
     </header>
 
@@ -451,27 +473,25 @@ function TodayView() {
     ${board.hiddenClients.length > 0 && html`<p class="muted" style="font-size:12.5px">${plural(board.hiddenClients.length, 'paused client')} hidden: ${board.hiddenClients.map(id => (data.clients[id] || {}).name).join(', ')}.</p>`}
 
     ${tab === 'replies' ? html`<div class="stack-lg">
-        <p class="todo-math">These people replied, so their sequence has stopped. Log what happened; the client takes it forward from there.</p>
+        <p class="todo-math">These people replied, so their sequence has stopped.${viewOnly() ? '' : ' Log what happened; the client takes it forward from there.'}</p>
         ${board.replies.length ? html`<section class="panel acct">
-          <header class="acct-head"><div class="acct-title"><span class="pill tone-reply"><${Icon} n="reply" s=${12} />Replies to log</span><span class="muted">Click Log outcome and note what happened.</span></div></header>
+          <header class="acct-head"><div class="acct-title"><span class="pill tone-reply"><${Icon} n="reply" s=${12} />Replies to log</span>${!viewOnly() && html`<span class="muted">Click Log outcome and note what happened.</span>`}</div></header>
           ${board.replies.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
           <${ShowMore} shown=${replyLimit} total=${board.replies.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
         </section>` : html`<div class="panel"><${Empty} icon="check" title="No replies to log">Every reply has an outcome.</${Empty}></div>`}
       </div>`
       : tab === 'shared' ? html`<div class="stack-lg">
-        <p class="todo-math">Leads you passed to the client, oldest first. Ask the client for an update, then log if they are interested or not.</p>
-        ${board.shared.length ? html`<section class="panel acct">
-          <header class="acct-head"><div class="acct-title"><span class="pill tone-info"><${Icon} n="briefcase" s=${12} />Shared with client</span><span class="muted">Waiting for the client's update.</span></div></header>
-          ${board.shared.slice(0, replyLimit).map(x => html`<${TaskRow} key=${x.key} task=${x} showClient=${true} />`)}
-          <${ShowMore} shown=${replyLimit} total=${board.shared.length} step=${50} onMore=${() => setReplyLimit(replyLimit + 50)} />
-        </section>` : html`<div class="panel"><${Empty} icon="briefcase" title="No leads with the client">When you log a reply as "Lead shared with client", it waits here until you log the client's update.</${Empty}></div>`}
+        <p class="todo-math">${isClientUser() ? 'Leads we passed to you, oldest first. Click Give update to tell us how each one went.' : 'Leads you passed to the client, oldest first. Copy the request, send it to them, then log what they say. Clients with a login can also answer here themselves.'}</p>
+        ${board.shared.length ? html`${sharedBy.map(g => html`<${SharedGroup} key=${g.client.id} client=${g.client} tasks=${g.tasks} />`)}` : html`<div class="panel"><${Empty} icon="briefcase" title=${isClientUser() ? 'Nothing waiting for you' : 'No leads with the client'}>${isClientUser() ? 'When we share a new lead with you, it shows up here.' : 'When you log a reply as "Lead shared with client", it waits here until the update is logged.'}</${Empty}></div>`}
       </div>`
       : tab === 'waiting' ? html`<${WaitingTab} board=${board} settings=${data.settings} />`
       : tab === 'upcoming' ? html`<${UpcomingTab} board=${board} />`
       : tab === 'done' ? html`<${DoneTab} data=${data} f=${f} />`
       : html`<div class=${'today-grid' + (timed ? '' : ' solo')}>
       <div class="stack-lg">
-        ${c.overdue > 0 && html`<div class="overdue-banner" role="alert">
+        ${isClientUser() && c.shared > 0 && html`<div class="note-box ask-update"><span><strong>${plural(c.shared, 'lead')} ${c.shared === 1 ? 'is' : 'are'} waiting for your update.</strong> Tell us if they are interested, not interested or have booked a meeting.</span>
+          <button type="button" class="btn sm primary" onClick=${() => go('shared')}>Give updates</button></div>`}
+        ${!isClientUser() && c.overdue > 0 && html`<div class="overdue-banner" role="alert">
           <${Icon} n="alert" s=${16} />
           <span><strong>${plural(c.overdue, 'overdue task')}. Need to complete.</strong> Finish these first, or snooze them to a new date.</span>
           ${g !== 'overdue' && html`<button type="button" class="btn sm" onClick=${() => setF({ group: 'overdue' })}>Show only overdue</button>`}
@@ -747,6 +767,42 @@ function ReplyModal({ p: p0, mode, back }) {
         <label class="field"><span>Meeting date</span><input id="reply-meeting" type="date" class="input" value=${meetingOn} onInput=${e => setMeetingOn(e.target.value)} /></label>
         <label class="check" style="align-self:end"><input id="reply-meet-remind" type="checkbox" checked=${meetRemind} onChange=${e => setMeetRemind(e.target.checked)} />Remind me on the day</label>
       </div>`}
+    </form>
+  <//>`;
+}
+
+/* Client logins: how did a lead we shared go? */
+function ClientUpdateModal({ p: p0 }) {
+  const p = fresh(p0);
+  const [status, setStatus] = useState('');
+  const [note, setNote] = useState('');
+  const [meetingOn, setMeetingOn] = useState('');
+  const [busy, setBusy] = useState(false);
+  const options = [
+    { v: 'interested', label: 'Interested', hint: 'You are talking to them.' },
+    { v: 'meeting', label: 'Meeting booked', hint: 'A call or meeting is fixed.' },
+    { v: 'not_interested', label: 'Not interested', hint: 'It will not go further.' },
+  ];
+  const submit = async e => {
+    e.preventDefault();
+    if (!status || busy) return;
+    setBusy(true);
+    const ok = await Act.clientUpdate(p, { status, note: note.trim(), meetingOn: status === 'meeting' && meetingOn ? meetingOn : undefined });
+    setBusy(false);
+    if (ok) UI.close();
+  };
+  return html`<${Modal} title="How did it go?" sub=${fullName(p) + (roleLine(p) ? ' · ' + roleLine(p) : '')} size="narrow"
+    foot=${html`<button type="button" class="btn" onClick=${() => UI.close()}>Cancel</button><button type="submit" form="cu-form" class="btn primary" disabled=${!status || busy}>${busy ? 'Saving…' : 'Send update'}</button>`}>
+    <form id="cu-form" class="stack" onSubmit=${submit}>
+      <div class="checklist" style="max-height:none">
+        ${options.map(o => html`<label key=${o.v}>
+          <input type="radio" name="cu-status" checked=${status === o.v} onChange=${() => setStatus(o.v)} />
+          <span><strong>${o.label}</strong><br /><span class="muted" style="font-size:12.5px">${o.hint}</span></span><span></span>
+        </label>`)}
+      </div>
+      ${status === 'meeting' && html`<label class="field"><span>Meeting date <span class="hint">optional</span></span><input id="cu-meeting" type="date" class="input" value=${meetingOn} onInput=${e => setMeetingOn(e.target.value)} /></label>`}
+      <label class="field"><span>Anything we should know? <span class="hint">optional, the Fastex Media team sees it</span></span>
+        <textarea id="cu-note" class="textarea" maxlength="1000" style="min-height:64px" value=${note} onInput=${e => setNote(e.target.value)}></textarea></label>
     </form>
   <//>`;
 }

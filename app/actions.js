@@ -51,6 +51,20 @@ const Act = {
   outcome(p, status, opts) {
     return Act.commit(p, actSetStatus(p, seqFor(p), status, TODAY, me(), opts || {}), fullName(p) + ' marked ' + STATUSES[status].label.toLowerCase() + '.');
   },
+  /* A client login answers a lead that was shared with them: the one change they can make. */
+  async clientUpdate(p, body) {
+    const be = Store.active() && Store.active().backend;
+    if (!be || !be.clientUpdate) return false;
+    try { await be.clientUpdate(prospectPath(p), Object.assign({ on: TODAY }, body)); }
+    catch (e) {
+      if (errCode(e) === 'conflict') { if (be.sync) be.sync(); UI.toast('This lead was just changed by someone else. Check it again.', { bad: true }); }
+      else handleWriteError(e);
+      return false;
+    }
+    if (body.undo) UI.toast(fullName(p) + ' is waiting for your update again.');
+    else UI.toast('Thank you. ' + fullName(p) + ' marked ' + STATUSES[body.status].label.toLowerCase() + '.', { undo: () => Act.clientUpdate(p, { undo: true }) });
+    return true;
+  },
   resume(p) {
     return Act.commit(p, actResume(p, seqFor(p), TODAY, me()), 'Sequence resumed for ' + fullName(p) + '.');
   },

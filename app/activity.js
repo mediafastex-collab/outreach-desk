@@ -36,7 +36,7 @@ function ActivityView() {
   const order = ['added', 'invite', 'message', 'touch', 'accepted', 'replied', 'status', 'reminder', 'withdrawn', 'note', 'admin'];
   const exportCSV = () => saveFile('activity-' + TODAY + '.csv', toCSV([['Date', 'Time', 'Type', 'Activity', 'Prospect', 'Company', 'Client', 'List', 'By', 'Note']].concat(shown.map(x => [
     x.e.on, x.e.ts ? fmtTime(x.e.ts) : '', ACTIVITY_KINDS[x.kind].label, activityText(x.e), fullName(x.p), x.p.company || '',
-    (data.clients[x.p.clientId] || {}).name || '', listName(data, x.p.clientId, x.p.listId), memberName(data.settings, x.e.by), activityNote(x.e),
+    (data.clients[x.p.clientId] || {}).name || '', listName(data, x.p.clientId, x.p.listId), actorName(data.settings, x.e), activityNote(x.e),
   ]))));
   return html`<div class="page">
     <header class="page-head">
@@ -65,7 +65,7 @@ function ActivityView() {
           <div class="act-body">
             <div class="act-text"><button type="button" class="linkish strong" onClick=${() => UI.openProspect(x.p)}>${fullName(x.p)}</button>
               <span class="muted"> · ${x.p.company || ''}</span></div>
-            <div class="act-text">${activityText(x.e)}${x.e.by && memberName(data.settings, x.e.by) ? html` <span class="muted">· by ${memberName(data.settings, x.e.by)}</span>` : ''}</div>
+            <div class="act-text">${activityText(x.e)}${actorName(data.settings, x.e) ? html` <span class="muted">· by ${actorName(data.settings, x.e)}</span>` : ''}</div>
             ${activityNote(x.e) && html`<div class="act-note">${activityNote(x.e)}</div>`}
           </div>
           <span class="act-client"><${ClientChip} client=${data.clients[x.p.clientId]} /></span>

@@ -210,9 +210,13 @@ const ROLE_INFO = {
   manager: { label: 'Manager', desc: 'Clients, sequences, lists, imports and deleting prospects.' },
   member: { label: 'Member', desc: 'Works Today and Focus run, adds and edits prospects, logs activity. Can\'t delete.' },
   viewer: { label: 'Viewer', desc: 'Read only: sees prospects, activity and reports.' },
-  client: { label: 'Client', desc: 'For your client: sees the full dashboard for only the clients you share with them. Can\'t change anything.' },
+  client: { label: 'Client', desc: 'For your client: sees the full dashboard for only the clients you share with them. Can only answer leads you shared: interested, not interested or meeting booked.' },
 };
 /* A Client login: read-only and no working tools (Focus run, exports). */
+/* Viewer and Client logins: hide the buttons that would only be refused. */
+function viewOnly() { return Store.readOnly && !Store.demoOn; }
+/* Who logged an entry: a teammate, or the client's own login. */
+function actorName(settings, e) { return e.who ? e.who + ' (client)' : e.by ? memberName(settings, e.by) : ''; }
 function isClientUser() { return !!(Store.user && Store.user.role === 'client'); }
 const ROLE_RANK = { client: 0, viewer: 0, member: 1, manager: 2, admin: 3 };
 /* What the signed-in user may do. Without sign-in (local development) everything is allowed. */
@@ -241,6 +245,7 @@ function modalAllowed(type, p) {
     case 'bulk': case 'addProspect': return can('write', p.clientId || null);
     case 'changeSeq': case 'setList': return can('write');
     case 'run': case 'reply': return !isClientUser();
+    case 'clientUpdate': return isClientUser();
     default: return true;
   }
 }
