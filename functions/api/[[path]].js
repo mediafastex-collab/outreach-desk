@@ -57,7 +57,7 @@ async function ensureTables(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)'),
     db.prepare('CREATE TABLE IF NOT EXISTS login_fails (k TEXT PRIMARY KEY, n INTEGER NOT NULL, first_at INTEGER NOT NULL)'),
     db.prepare('CREATE TABLE IF NOT EXISTS backups (day TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS doc_backups (path TEXT NOT NULL, day TEXT NOT NULL, data TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (path, day)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS doc_backups (path TEXT NOT NULL, day TEXT NOT NULL, data TEXT, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (path, day))'),
   ]);
   ready = true;
 }
