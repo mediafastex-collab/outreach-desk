@@ -6,7 +6,7 @@ const GUIDES = {
   today: {
     title: 'How to use Today',
     steps: [
-      { icon: 'today', title: 'Your to-do list for today', body: 'Everything that needs doing today, grouped by LinkedIn account. Log in to one account on LinkedIn and clear its list, then move to the next.', tip: 'The number next to Today in the menu is how many actions are left.' },
+      { icon: 'today', title: 'Your to-do list for today', body: 'Everything that needs doing today, grouped by LinkedIn account. Log in to one account on LinkedIn and clear its list, then move to the next.', tip: 'The number next to Today in the menu is the same as To do: overdue plus due today. Click a message to see it in full with every step.' },
       { icon: 'reply', title: 'Log every reply', body: 'People who replied are in the "Replies to log" tab. Click "Log outcome" to record what happened: lead shared with client, interested, meeting booked, not now or not interested.' },
       { icon: 'briefcase', title: 'Leads shared with the client', body: 'Pick "Lead shared with client" and the person moves to the "With client" tab. Ask the client for an update, then click "Log client update" to mark them interested, not interested or meeting booked.' },
       { icon: 'send', title: 'Send invites and messages', body: '"Copy & open" copies the message with their name filled in and opens their profile. Paste it on LinkedIn, send it, then click "Sent" (or "Invite sent"). The next step schedules itself.', tip: 'Yellow "placeholder" warnings mean the template still has [brackets] to replace before sending.' },
@@ -125,18 +125,4 @@ function HelpModal({ view }) {
 
 function HelpButton({ view }) {
   return html`<button type="button" class="btn help-btn" onClick=${() => UI.open('help', { view })}><${Icon} n="help" s=${15} />How to use</button>`;
-}
-
-/* A slim, dismissible nudge the first time someone opens a screen. */
-function PageHint({ view }) {
-  const [hidden, setHidden] = useState(!!pref('seenHelp.' + view));
-  useEffect(() => { setHidden(!!pref('seenHelp.' + view)); }, [view]);
-  if (hidden || !GUIDES[view]) return null;
-  const dismiss = () => { pref('seenHelp.' + view, true); setHidden(true); };
-  return html`<div class="hint-bar">
-    <${Icon} n="help" s=${16} />
-    <p>New to this screen? A ${GUIDES[view].steps.length}-step walkthrough shows how it works.</p>
-    <button type="button" class="btn sm primary" onClick=${() => { dismiss(); UI.open('help', { view }); }}>Show me</button>
-    <button type="button" class="btn sm ghost" onClick=${dismiss}>Not now</button>
-  </div>`;
 }

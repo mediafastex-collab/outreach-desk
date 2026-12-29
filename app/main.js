@@ -82,17 +82,26 @@ document.addEventListener('keydown', e => {
 function Rail({ counts }) {
   const data = currentData();
   const items = [
-    ['today', 'Today', 'today', counts.open],
+    { group: 'Daily work' },
+    ['today', 'Today', 'today', (counts.overdue || 0) + (counts.dueToday || 0)],
     ['prospects', 'Prospects', 'users', data.prospects.length],
     ['activity', 'Activity', 'activity', null],
+    { group: 'Set up' },
     ['clients', 'Clients', 'briefcase', Object.values(data.clients).filter(c => c.status !== 'archived').length],
     ['sequences', 'Sequences', 'route', null],
-    ['reports', 'Reports', 'chart', null],
     ['content', 'LinkedIn content', 'calendar', null],
+    { group: 'Results' },
+    ['reports', 'Reports', 'chart', null],
+    { group: 'Workspace' },
     Store.user && can('users') ? ['users', 'Team & access', 'shield', null] : null,
     ['settings', 'Settings', 'sliders', null],
   ].filter(Boolean);
   const hasTeam = (data.settings.team || []).length > 0;
+  /* On phones the menu scrolls sideways: keep the current screen's button in sight. */
+  useEffect(() => {
+    const nav = document.querySelector('.rail .nav'), cur = nav && nav.querySelector('[aria-current="page"]');
+    if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += cur.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+  }, [UI.view]);
   return html`<nav class="rail" aria-label="Main">
     <div class="brand">
       <span class="brand-mark"><${FxMark} size=${22} /></span>
@@ -101,9 +110,9 @@ function Rail({ counts }) {
     <${WorkspaceSwitcher} />
     <button type="button" class="find-btn" onClick=${() => UI.open('find', {})}><${Icon} n="search" s=${14} /><span>Find…</span><kbd>⌘K</kbd></button>
     <div class="nav">
-      ${items.map(([k, label, icon, n]) => html`<button type="button" key=${k} class="nav-item" aria-current=${UI.view === k ? 'page' : undefined} onClick=${() => UI.go(k)}>
+      ${items.map(it => it.group ? html`<p class="nav-group" key=${it.group}>${it.group}</p>` : it).map(it => !Array.isArray(it) ? it : (([k, label, icon, n]) => html`<button type="button" key=${k} class="nav-item" aria-current=${UI.view === k ? 'page' : undefined} onClick=${() => UI.go(k)}>
         <${Icon} n=${icon} /><span>${label}</span>${n != null && n > 0 && html`<span class=${'count' + (k === 'today' ? ' hot' : '')}>${fmtNum(n)}</span>`}
-      </button>`)}
+      </button>`)(it))}
     </div>
     <div class="rail-foot">
       ${Store.user ? html`<div class="me-card">
@@ -259,7 +268,7 @@ function Banners() {
   if (sc) {
     out.push(html`<div class=${'scope-bar c' + (((sc.colorIdx | 0) % CLIENT_COLORS + CLIENT_COLORS) % CLIENT_COLORS)} key="scope">
       <span class="scope-dot"></span>
-      <p><strong>${sc.name}</strong> workspace · you're seeing only ${sc.name}'s prospects, tasks, sequences, activity and reports.</p>
+      <p>Showing only <strong>${sc.name}</strong></p>
       <button type="button" class="btn sm" onClick=${() => UI.setScope('')}>Show all clients</button></div>`);
   }
   if (Store.demoOn) {
@@ -283,7 +292,6 @@ function Banners() {
       <p><strong>Saved in this browser only.</strong> Each browser keeps its own copy. Export a backup from Settings now and then, and restore it on another device if you switch.</p>
       <button type="button" class="btn sm ghost" onClick=${() => { pref('hideLocalBanner', true); setHideLocal(true); }}>Got it</button></div>`);
   }
-  if (VIEWS.indexOf(UI.view) !== -1 && Object.keys(currentData().clients).length) out.push(html`<${PageHint} key=${'hint-' + UI.view} view=${UI.view} />`);
   if (Store.readOnly && !Store.demoOn) {
     out.push(html`<div class="banner ro" key="ro"><${Icon} n="info" /><p><strong>View only.</strong> ${Store.user ? (Store.user.role === 'client' ? 'You can see everything for your account, but changes are made by the Fastex Media team.' : 'Your role is Viewer. Ask an admin if you need to log activity.') : 'Ask the owner for edit access to log activity here.'}</p></div>`);
   }
