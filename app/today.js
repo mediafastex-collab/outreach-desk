@@ -707,7 +707,7 @@ function ReplyModal({ p: p0, mode, back }) {
     !isOutcome && { v: 'replied', label: 'I need to answer them', hint: 'Stays in Replies to log until you log an outcome.' },
     !fromClient && { v: 'shared', label: 'Lead shared with client', hint: 'Waits in the With client tab until you log their update.' },
     { v: 'interested', label: 'Interested', hint: 'Positive reply. The client takes it from here; no follow-up is set.' },
-    { v: 'meeting', label: 'Meeting booked', hint: 'The goal. Counted in reports.' },
+    { v: 'meeting', label: 'Meeting booked', hint: 'The goal. Counted as a positive reply in reports.' },
     { v: 'nurture', label: 'Not now / later', hint: 'Not interested right now. No follow-up unless you tick it below.' },
     { v: 'not_interested', label: 'Not interested', hint: 'Closes the prospect.' },
     isOutcome && { v: 'resume', label: 'Resume the sequence', hint: 'It was an auto-reply or out-of-office.' },

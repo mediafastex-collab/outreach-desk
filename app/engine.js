@@ -1148,18 +1148,21 @@ function addedOnOf(p) { return p.addedOn || (p.createdAt ? String(p.createdAt).s
 /* null means "no date filter". */
 function addedRange(f, t) { return !f || !f.period || f.period === 'all' ? null : periodRange(f.period, t, f); }
 function inPeriod(on, r) { return !r || (!!on && (!r.from || on >= r.from) && (!r.to || on <= r.to)); }
+/* Positive replies: people who replied in the period and were marked interested (or meeting booked) at any time,
+   so it is always a part of Replies, whatever day the outcome was logged. */
+const isPositive = e => e.kind === 'status' && (e.to === 'interested' || e.to === 'meeting');
 function analyze(prospects, range) {
   const from = range.from, to = range.to;
   const inR = on => on && (!from || on >= from) && (!to || on <= to);
   const k = { invites: 0, accepted: 0, messages: 0, touches: 0, replies: 0, positive: 0, meetings: 0 };
   const byDay = {}, replyAfter = {}, members = {};
-  const funnel = { invited: 0, accepted: 0, replied: 0, positive: 0, meeting: 0 };
+  const funnel = { invited: 0, accepted: 0, replied: 0, positive: 0 };
   let msgCohort = 0, msgReplied = 0, firstDay = null;
   const mem = id => members[id || '_'] || (members[id || '_'] = { invites: 0, messages: 0, touches: 0, handled: 0 });
   const day = on => byDay[on] || (byDay[on] = { invites: 0, messages: 0, replies: 0 });
   for (const p of prospects) {
     const log = p.log || [];
-    let replied = false, positive = false, meeting = false;
+    let replied = false, meeting = false;
     for (const e of log) {
       if (!firstDay || e.on < firstDay) firstDay = e.on;
       if (!inR(e.on)) continue;
@@ -1174,17 +1177,15 @@ function analyze(prospects, range) {
         replied = true;
       } else if (e.kind === 'status') {
         mem(e.by).handled++;
-        if ((e.to === 'interested' || e.to === 'meeting') && !positive) { positive = true; k.positive++; }
         if (e.to === 'meeting' && !meeting) { meeting = true; k.meetings++; }
       }
     }
+    if (replied && log.some(isPositive)) k.positive++;
     const inv = log.find(e => e.kind === 'step' && groupOf(e.stepType) === 'invite');
     if (inv && inR(inv.on)) {
       funnel.invited++;
       if (log.some(e => e.kind === 'accepted' && e.on >= inv.on)) funnel.accepted++;
-      if (log.some(e => e.kind === 'replied' && e.on >= inv.on)) funnel.replied++;
-      if (log.some(e => e.kind === 'status' && (e.to === 'interested' || e.to === 'meeting'))) funnel.positive++;
-      if (log.some(e => e.kind === 'status' && e.to === 'meeting')) funnel.meeting++;
+      if (log.some(e => e.kind === 'replied' && e.on >= inv.on)) { funnel.replied++; if (log.some(isPositive)) funnel.positive++; }
     }
     const msg = log.find(e => e.kind === 'step' && groupOf(e.stepType) === 'message');
     if (msg && inR(msg.on)) { msgCohort++; if (log.some(e => e.kind === 'replied' && e.on >= msg.on)) msgReplied++; }
@@ -1220,6 +1221,11 @@ function statusCounts(prospects) {
   return c;
 }
 
+/* Reports show meetings as part of Interested. */
+function reportPipeline(sc, colors, fallback) {
+  return STATUS_ORDER.filter(k => k !== 'meeting').map(k => ({ label: STATUSES[k].label, v: (sc[k] || 0) + (k === 'interested' ? sc.meeting || 0 : 0), color: colors[k] || fallback, k })).filter(x => x.v > 0);
+}
+
 /* ---------- text builders ---------- */
 function planText(board, data, me) {
   const lines = ['LinkedIn plan for ' + fmtLong(board.today)];
@@ -1251,10 +1257,10 @@ function reportText(title, range, a, sc) {
   L.push('New connections: ' + fmtNum(a.k.accepted) + (a.acceptRate != null ? ' (' + a.acceptRate + '% of this period\'s invites accepted so far)' : ''));
   L.push('Messages sent: ' + fmtNum(a.k.messages));
   L.push('Replies: ' + fmtNum(a.k.replies) + (a.replyRate != null ? ' (' + a.replyRate + '% reply rate)' : ''));
-  L.push('Positive replies: ' + fmtNum(a.k.positive) + ' · Meetings booked: ' + fmtNum(a.k.meetings));
+  L.push('Positive replies: ' + fmtNum(a.k.positive));
   const top = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1])[0];
   if (top) L.push('Step that earned the most replies: ' + top[0] + ' (' + top[1] + ')');
-  if (sc) { L.push(''); L.push('Pipeline now: ' + sc.invited + ' invites pending · ' + sc.active + ' in sequence · ' + (sc.replied + sc.interested) + ' conversations open · ' + sc.meeting + ' meetings booked in total'); }
+  if (sc) { L.push(''); L.push('Pipeline now: ' + sc.invited + ' invites pending · ' + sc.active + ' in sequence · ' + (sc.replied + sc.interested + sc.meeting) + ' conversations open'); }
   return L.join('\n');
 }
 

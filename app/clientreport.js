@@ -118,7 +118,7 @@ function compareTableHtml(rows, curName, prevName) {
 function outreachCompareRows(a, p) {
   return [['Connection requests', a.k.invites, p.k.invites, 'n'], ['New connections', a.k.accepted, p.k.accepted, 'n'], ['Acceptance rate', a.acceptRate, p.acceptRate, 'pct'],
     ['Messages sent', a.k.messages, p.k.messages, 'n'], ['Replies', a.k.replies, p.k.replies, 'n'], ['Reply rate', a.replyRate, p.replyRate, 'pct'],
-    ['Positive replies', a.k.positive, p.k.positive, 'n'], ['Meetings booked', a.k.meetings, p.k.meetings, 'n']];
+    ['Positive replies', a.k.positive, p.k.positive, 'n']];
 }
 function contentCompareRows(s, p) {
   const avg = x => x.n ? Math.round(x.eng / x.n) : null;
@@ -147,7 +147,7 @@ function outreachReport(data, clientId, range) {
   const ps = data.prospects.filter(p => !clientId || p.clientId === clientId);
   const a = analyze(ps, range), pr = prevRange(range), prev = pr ? analyze(ps, pr) : null;
   const sc = statusCounts(ps), series = dailySeries(a, range, TODAY);
-  const pipeline = STATUS_ORDER.map(k => ({ label: STATUSES[k].label, v: sc[k] || 0, color: STATUS_COLORS[k] || BRAND.mid, k })).filter(x => x.v > 0);
+  const pipeline = reportPipeline(sc, STATUS_COLORS, BRAND.mid);
   return { a, prev, sc, series, pipeline, total: ps.length };
 }
 function contentReport(data, clientId, range) {
@@ -205,7 +205,7 @@ function ClientReportModal({ clientId: c0, period: p0 }) {
     if (w.document.readyState === 'complete') wire(); else w.addEventListener('load', wire);
     UI.close();
   };
-  const kinds = [['outreach', 'Outreach report', 'Invites, acceptances, messages, replies, meetings and pipeline.', nP + ' prospects'],
+  const kinds = [['outreach', 'Outreach report', 'Invites, acceptances, messages, replies, positive replies and pipeline.', nP + ' prospects'],
     ['content', 'Personal branding report', 'Posts by pillar and type, impressions, engagement and top posts.', nC + ' posts in this period'],
     ['both', 'Both in one report', 'Outreach and personal branding, one after the other.', '']];
   return html`<${Modal} title="Download report" sub="A branded PDF with the Fastex Media logo, ready to send to the client." foot=${html`
@@ -228,7 +228,7 @@ function ClientReportModal({ clientId: c0, period: p0 }) {
         <div class="report-kinds">${kinds.map(([k, t, d, m]) => html`<button type="button" key=${k} class="choice report-kind" aria-pressed=${kind === k ? 'true' : 'false'} onClick=${() => setKind(k)}>
           <span class="rk-radio"></span><strong>${t}</strong><span>${d}</span>${m && html`<span class="rk-meta">${m}</span>`}</button>`)}</div></div>
       <label class="field"><span>Highlights and next steps <span class="hint">optional, shown on the first page</span></span>
-        <textarea id="cr-notes" class="textarea" rows="4" placeholder=${'For example:\n• 3 meetings booked with founders in Mumbai\n• Next month: double down on case-study posts'} value=${notes} onInput=${e => setNotes(e.target.value)}></textarea></label>
+        <textarea id="cr-notes" class="textarea" rows="4" placeholder=${'For example:\n• 3 founders in Mumbai asked for details\n• Next month: double down on case-study posts'} value=${notes} onInput=${e => setNotes(e.target.value)}></textarea></label>
       <p class="muted" style="font-size:12.5px">The report opens in a new tab. Click <strong>Download PDF</strong> there and choose "Save as PDF".</p>
       ${err && html`<div class="note-box bad">${err}</div>`}
     </div>
@@ -250,7 +250,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
 
   /* cover / summary */
   const glance = [];
-  if (O) glance.push(['Connection requests', fmtNum(O.a.k.invites)], ['Replies', fmtNum(O.a.k.replies)], ['Meetings booked', fmtNum(O.a.k.meetings)]);
+  if (O) glance.push(['Connection requests', fmtNum(O.a.k.invites)], ['Replies', fmtNum(O.a.k.replies)], ['Positive replies', fmtNum(O.a.k.positive)]);
   if (C) glance.push(['Posts published', fmtNum(C.s.n)], ['Impressions', fmtK(C.s.imp)], ['Engagement rate', C.s.er == null ? '–' : C.s.er + '%']);
   body += '<section class="cover">'
     + '<div class="cover-top"><div class="brand">' + FX_SVG(34) + '<div><strong>FASTEX</strong><span>MEDIA</span></div></div><div class="cover-date">Prepared ' + escH(fmtLong(TODAY)) + '</div></div>'
@@ -263,7 +263,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
   if (O) {
     n++;
     const a = O.a, p = O.prev ? O.prev : null;
-    const funnel = [{ label: 'Invited', v: a.funnel.invited }, { label: 'Accepted', v: a.funnel.accepted }, { label: 'Replied', v: a.funnel.replied }, { label: 'Positive reply', v: a.funnel.positive }, { label: 'Meeting booked', v: a.funnel.meeting }];
+    const funnel = [{ label: 'Invited', v: a.funnel.invited }, { label: 'Accepted', v: a.funnel.accepted }, { label: 'Replied', v: a.funnel.replied }, { label: 'Positive reply', v: a.funnel.positive }];
     const replyRows = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([l, v], i) => ({ label: l, v, color: i === 0 ? BRAND.orange : BRAND.fill }));
     body += '<section class="section">' + sec(String(n).padStart(2, '0'), 'Outreach', 'LinkedIn outreach', 'Connection requests and conversations run from ' + (client ? client.name + '\'s' : 'the') + ' LinkedIn profile.')
       + '<div class="kpis">'
@@ -271,8 +271,7 @@ function clientReportHtml(data, clientId, range, kind, notes) {
       + kpi('New connections', fmtNum(a.k.accepted), p && deltaHtml(a.k.accepted, p.k.accepted), a.funnel.invited ? pctTxt(a.acceptRate) + ' acceptance' : '')
       + kpi('Messages sent', fmtNum(a.k.messages), p && deltaHtml(a.k.messages, p.k.messages))
       + kpi('Replies', fmtNum(a.k.replies), p && deltaHtml(a.k.replies, p.k.replies), a.msgCohort ? pctTxt(a.replyRate) + ' reply rate' : '')
-      + kpi('Positive replies', fmtNum(a.k.positive), p && deltaHtml(a.k.positive, p.k.positive))
-      + kpi('Meetings booked', fmtNum(a.k.meetings), p && deltaHtml(a.k.meetings, p.k.meetings), '', true)
+      + kpi('Positive replies', fmtNum(a.k.positive), p && deltaHtml(a.k.positive, p.k.positive), a.k.replies ? 'of ' + plural(a.k.replies, 'reply', 'replies') : '', true)
       + '</div>' + (p ? '<p class="cmp-note">' + escH(compareNote(range)) + '</p>' : '')
       + (p ? card(periodName(range) + ' vs ' + periodName(prevRange(range)), compareTableHtml(outreachCompareRows(a, p), periodName(range), periodName(prevRange(range))), 'Change from the period before') : '')
       + card('Activity over time', '<div class="legend"><span><i style="background:' + BRAND.ember + '"></i>Connection requests</span><span><i style="background:' + BRAND.orange + '"></i>Messages</span></div>' + svgColumns(O.series.points, [{ k: 'invites', color: BRAND.ember }, { k: 'messages', color: BRAND.orange }]), O.series.weekly ? 'Per week' : 'Per day')

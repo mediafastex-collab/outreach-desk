@@ -109,12 +109,12 @@ function ReportsView() {
     }).sort((x, y) => byText(x.c.name, y.c.name));
   }, [data, f.clientId, f.period, f.from, f.to, TODAY]);
   const replyRows = Object.entries(a.replyAfter).sort((x, y) => y[1] - x[1]);
-  const funnel = [['Invites sent', a.funnel.invited], ['Accepted', a.funnel.accepted], ['Replied', a.funnel.replied], ['Positive', a.funnel.positive], ['Meeting booked', a.funnel.meeting]];
+  const funnel = [['Invites sent', a.funnel.invited], ['Accepted', a.funnel.accepted], ['Replied', a.funnel.replied], ['Positive', a.funnel.positive]];
   const members = Object.entries(a.members).map(([id, m]) => ({ id, name: id === '_' ? 'Not signed' : memberName(data.settings, id) || 'Former teammate', m })).sort((x, y) => (y.m.invites + y.m.messages) - (x.m.invites + x.m.messages));
   const pr = prevRange(range);
   const prev = useMemo(() => pr ? analyze(ps, pr) : null, [ps, f.period, f.from, f.to, TODAY]);
   const kpi = (k, v, s, key) => html`<${KpiCard} k=${k} v=${fmtNum(v)} sub=${s} delta=${prev && key ? deltaHtml(v, prev.k[key]) : ''} />`;
-  const pipeline = STATUS_ORDER.map(k => ({ label: STATUSES[k].label, v: sc[k] || 0, color: STATUS_COLORS[k] || BRAND.mid })).filter(x => x.v > 0);
+  const pipeline = reportPipeline(sc, STATUS_COLORS, BRAND.mid);
   const title = (client ? client.name : (data.settings.agencyName || 'All clients')) + (rl ? ' · ' + listLabel(data, f.clientId, rl) : '');
   return html`<div class="page">
     <header class="page-head">
@@ -132,7 +132,7 @@ function ReportsView() {
       ${kpi('New connections', a.k.accepted, null, 'accepted')}
       ${kpi('Messages sent', a.k.messages, a.k.touches ? plural(a.k.touches, 'other touch', 'other touches') : null, 'messages')}
       ${kpi('Replies', a.k.replies, a.msgCohort ? fmtPct(a.replyRate) + ' reply rate' : null, 'replies')}
-      ${kpi('Meetings booked', a.k.meetings, a.k.positive ? plural(a.k.positive, 'positive reply', 'positive replies') : null, 'meetings')}
+      ${kpi('Positive replies', a.k.positive, a.k.replies ? 'of ' + plural(a.k.replies, 'reply', 'replies') : null, 'positive')}
     </div>
     ${prev && html`<p class="cmp-note">${compareNote(range)}</p>`}
     ${prev && html`<section class="panel"><div class="panel-head"><h3>${periodName(range)} vs ${periodName(pr)}</h3><span class="muted" style="font-size:12px">Change from the period before</span></div>
@@ -157,11 +157,11 @@ function ReportsView() {
     ${perClient.length > 0 && html`<section class="panel">
       <div class="panel-head"><h3>Clients compared</h3><span class="muted" style="font-size:12px">${range.label}</span></div>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>Client</th><th class="n">Invites</th><th class="n">Acceptance</th><th class="n">Messages</th><th class="n">Replies</th><th class="n">Reply rate</th><th class="n">Meetings</th><th class="n">Pending now</th><th class="n">In progress</th><th></th></tr></thead>
+        <thead><tr><th>Client</th><th class="n">Invites</th><th class="n">Acceptance</th><th class="n">Messages</th><th class="n">Replies</th><th class="n">Reply rate</th><th class="n">Positive</th><th class="n">Pending now</th><th class="n">In progress</th><th></th></tr></thead>
         <tbody>${perClient.map(({ c, a: ca, sc: csc }) => html`<tr key=${c.id}>
           <td><${ClientChip} client=${c} /></td>
           <td class="n">${ca.k.invites}</td><td class="n">${fmtPct(ca.acceptRate)}</td><td class="n">${ca.k.messages}</td>
-          <td class="n">${ca.k.replies}</td><td class="n">${fmtPct(ca.replyRate)}</td><td class="n">${ca.k.meetings}</td>
+          <td class="n">${ca.k.replies}</td><td class="n">${fmtPct(ca.replyRate)}</td><td class="n">${ca.k.positive}</td>
           <td class="n">${csc.invited}</td><td class="n">${csc.active + csc.queued}</td>
           <td><button type="button" class="btn sm ghost" onClick=${() => copyText(reportText(c.name, range, ca, csc), c.name + ' report')}><${Icon} n="copy" s=${14} />Report</button></td>
         </tr>`)}</tbody>
